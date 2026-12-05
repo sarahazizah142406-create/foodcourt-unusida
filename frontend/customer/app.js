@@ -286,8 +286,8 @@ function kantinCard(t) {
   const open = t.status === "buka";
   const img = safeImg(t.foto);
   const qCount = Number(t.antrian_aktif) || 0;
-  const waitEst = qCount > 0 ? `~${Math.max(5, qCount * 4)} mnt` : "siap cepat";
-  const queueLabel = open ? (qCount > 0 ? `${qCount} antrian · ${waitEst}` : "Antrian kosong · siap cepat") : "Sedang tutup";
+  const waitEst = qCount > 0 ? `~${Math.max(5, qCount * 4)} mnt` : "";
+  const queueLabel = open ? (qCount > 0 ? `${qCount} antrian · ${waitEst}` : "Antrian kosong") : "Sedang tutup";
   return `
     <button class="kantin ${open ? "" : "closed"}" data-id="${t.id}" ${open ? "" : "disabled"} aria-label="${esc(t.nama_kantin)}${open ? "" : " (tutup)"}">
       <div class="thumb">
