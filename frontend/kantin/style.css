@@ -114,6 +114,22 @@ main { padding: 20px 0 48px; }
 
 .tabbar.dock .tab { font-size: 11.5px; }
 @media (max-width: 899px) { main { padding-bottom: 24px; } .toasts { bottom: 100px; } }
+@media (min-width: 900px) {
+  body.has-tabbar { padding-bottom: 0; }
+  .tabbar.dock {
+    position: sticky; top: 62px; bottom: auto; left: auto; right: auto; z-index: 25;
+    max-width: none; margin: 0; border-radius: 0; border: 0;
+    border-bottom: 1px solid var(--line); box-shadow: none;
+    padding: 8px max(16px, calc((100% - 1148px) / 2));
+    gap: 6px; justify-content: flex-start;
+    background: var(--surface);
+  }
+  .tabbar.dock .tab {
+    flex: 0 0 auto; flex-direction: row; gap: 7px;
+    padding: 8px 14px; border-radius: 10px; font-size: 13.5px;
+  }
+  .tabbar.dock .count { position: static; margin-left: 2px; }
+}
 
 @media (prefers-color-scheme: dark) {
   .top { background: linear-gradient(145deg, #172A22, #1B4332); border-bottom: 1px solid var(--line); }

@@ -995,16 +995,17 @@ async function viewAdmin() {
     ["customer", "User Normal (QR)"]
   ];
 
+  const curF = state.userFilter || "all";
   content().innerHTML = `
-    <div class="stats">
-      <div class="card stat"><div class="k">Super Admin</div><div class="v">${cnt("dev")}</div></div>
-      <div class="card stat"><div class="k">Admin</div><div class="v">${cnt("admin")}</div></div>
-      <div class="card stat"><div class="k">Kasir Kantin</div><div class="v">${cnt("kasir")}</div></div>
-      <div class="card stat"><div class="k">Pelanggan (QR Meja)</div><div class="v">${p.total_meja || 0} meja</div></div>
+    <div class="stats" id="usrStats">
+      <button type="button" class="card stat stat-btn ${curF === "dev" ? "active" : ""}" data-stat-uf="dev"><div class="k">Super Admin</div><div class="v">${cnt("dev")}</div></button>
+      <button type="button" class="card stat stat-btn ${curF === "admin" ? "active" : ""}" data-stat-uf="admin"><div class="k">Admin</div><div class="v">${cnt("admin")}</div></button>
+      <button type="button" class="card stat stat-btn ${curF === "kasir" ? "active" : ""}" data-stat-uf="kasir"><div class="k">Kasir Kantin</div><div class="v">${cnt("kasir")}</div></button>
+      <button type="button" class="card stat stat-btn ${curF === "customer" ? "active" : ""}" data-stat-uf="customer"><div class="k">Pelanggan (QR Meja)</div><div class="v">${p.total_meja || 0} meja</div></button>
     </div>
     <div class="section-title"><h2>Seluruh User &amp; Hak Akses</h2><button class="btn" id="addAdm">${icon("plus", "sm")}Tambah Admin</button></div>
     <div class="chips" id="usrChips" style="margin-bottom:10px">
-      ${filters.map(([k, l]) => `<button class="chip ${(state.userFilter || "all") === k ? "active" : ""}" data-uf="${k}">${esc(l)}</button>`).join("")}
+      ${filters.map(([k, l]) => `<button class="chip ${curF === k ? "active" : ""}" data-uf="${k}">${esc(l)}</button>`).join("")}
     </div>
     <div class="toolbar" style="margin-bottom:12px">
       <div class="search">${icon("search")}<input class="input" id="uq" placeholder="Cari username, peran, atau nama kantin..." value="${esc(state.userQuery || "")}"></div>
@@ -1012,12 +1013,20 @@ async function viewAdmin() {
     <p class="hint" style="margin:0 0 12px">Klik salah satu user di bawah untuk membuka atau mengatur toggle hak aksesnya.</p>
     <div class="usr-groups" id="usrList"></div>`;
 
+  const applyUserFilter = (next) => {
+    state.userFilter = next;
+    $$("#usrChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.uf === state.userFilter));
+    $$("#usrStats [data-stat-uf]").forEach((s) => s.classList.toggle("active", s.dataset.statUf === state.userFilter));
+    drawUsersList();
+  };
   $("#addAdm").addEventListener("click", () => adminUserModal(null, d.izin_admin_valid));
+  $("#usrStats").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-stat-uf]"); if (!b) return;
+    applyUserFilter(state.userFilter === b.dataset.statUf ? "all" : b.dataset.statUf);
+  });
   $("#usrChips").addEventListener("click", (e) => {
     const b = e.target.closest("[data-uf]"); if (!b) return;
-    state.userFilter = b.dataset.uf;
-    $$("#usrChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.uf === state.userFilter));
-    drawUsersList();
+    applyUserFilter(b.dataset.uf);
   });
   $("#uq").addEventListener("input", (e) => { state.userQuery = e.target.value; drawUsersList(); });
   drawUsersList();
