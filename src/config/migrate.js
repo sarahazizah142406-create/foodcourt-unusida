@@ -202,6 +202,10 @@ async function ensureExtraTables() {
     user_id INT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`, "tabel setoran_qris siap");
+  await run(`CREATE TABLE IF NOT EXISTS app_settings (
+    k VARCHAR(64) PRIMARY KEY,
+    v VARCHAR(255) NOT NULL
+  )`, "tabel app_settings siap");
 }
 
 export async function migrate() {

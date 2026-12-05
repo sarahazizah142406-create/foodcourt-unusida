@@ -9,6 +9,7 @@ import {
   toggleTenantStatus, setKasirAccount, deleteTenant, listTables, createTables, deleteTable,
   getRekap, getRekapDetail, getAdminAccount, setAdminAccount, me,
   listAllUsers, createAdminAccount, updateAdminAccount, deleteAdminAccount,
+  updateKasirIzin, updateCustomerIzin,
   gantiPassword, getGrafik, listAudit, createSetoran, updateTable, regenerateQr
 } from "../controllers/devController.js";
 
@@ -42,6 +43,8 @@ router.get("/users", hanyaDev, wrap(listAllUsers));
 router.post("/admins", hanyaDev, wrap(createAdminAccount));
 router.patch("/admins/:id", hanyaDev, wrap(updateAdminAccount));
 router.delete("/admins/:id", hanyaDev, wrap(deleteAdminAccount));
+router.patch("/kasir/:id/izin", hanyaDev, wrap(updateKasirIzin));
+router.put("/customer-izin", hanyaDev, wrap(updateCustomerIzin));
 router.get("/tables", izin("meja"), wrap(listTables));
 router.post("/tables", izin("meja"), wrap(createTables));
 router.delete("/tables/:id", izin("meja"), wrap(deleteTable));

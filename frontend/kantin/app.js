@@ -63,11 +63,12 @@ function logout(msg) {
   if (msg) toast(msg, "error");
   render();
 }
-// error handler: sesi habis -> kembali ke login
+// error handler: sesi habis -> kembali ke login. 403 karena hak akses fitur -> tampilkan pesan, jangan logout.
 function fail(e, fallback) {
-  if (e.status === 401 || e.status === 403) return logout("Sesi habis, silakan login lagi");
+  if (e.status === 401 || (e.status === 403 && /Akses khusus/.test(e.message || ""))) return logout("Sesi habis, silakan login lagi");
   toast(e.message || fallback, "error");
 }
+const canK = (k) => !Array.isArray(state.me?.izin) || state.me.izin.includes(k);
 
 // ---------- LOGIN ----------
 function renderLogin() {
@@ -134,13 +135,16 @@ async function renderShell() {
   $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { state.tab = b.dataset.tab; drawTab(); } });
 
   try { state.me = await tokenCall("/api/kasir/me"); } catch (e) { return fail(e); }
+  $$("#tabs .tab").forEach((btn) => { btn.hidden = !canK(btn.dataset.tab); });
+  if ($("#openSw")) $("#openSw").hidden = !canK("status_kantin");
+  if (!canK(state.tab)) state.tab = ["pesanan", "menu", "laporan"].find(canK) || state.tab;
   drawOpenSwitch();
   drawTab();
   connectRealtime();
   initPush();
   FC.keepAwake.enable();
   clearInterval(poll);
-  poll = setInterval(() => { if (state.tab === "pesanan" && !document.hidden) loadOrders(true); }, 30000);
+  poll = setInterval(() => { if (state.tab === "pesanan" && canK("pesanan") && !document.hidden) loadOrders(true); }, 30000);
 }
 
 function drawOpenSwitch() {
@@ -158,6 +162,10 @@ async function toggleOpen() {
 }
 
 function drawTab() {
+  if (!["pesanan", "menu", "laporan"].some(canK)) {
+    content().innerHTML = `<div class="state"><h3>Belum ada akses</h3><p>Hubungi Super Admin untuk mengaktifkan hak akses kantin ini.</p></div>`;
+    return;
+  }
   $$("#tabs .tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
   if (state.tab === "pesanan") viewPesanan();
   else if (state.tab === "menu") viewMenu();
@@ -905,7 +913,7 @@ async function loadLaporan() {
           <div style="font-weight:600;font-size:13px;color:var(--text)">Rekening Setoran QRIS</div>
           <div style="font-size:12px;color:var(--muted);margin-top:3px">${rek}</div>
         </div>
-        <button class="btn soft sm" id="editRekeningBtn" style="white-space:nowrap">${icon("pencil", "sm")}Ubah</button>
+        ${canK("rekening") ? `<button class="btn soft sm" id="editRekeningBtn" style="white-space:nowrap">${icon("pencil", "sm")}Ubah</button>` : ""}
       </div>
       <div class="section-title"><h2>Per hari</h2></div>
       ${r.harian.length ? `<div class="card bars">${r.harian.map((h) => `

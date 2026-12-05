@@ -46,7 +46,7 @@ export async function getMe(req, res) {
     [req.tenantId]
   );
   if (!rows[0]) throw new HttpError(404, "Kantin tidak ditemukan");
-  res.json(rows[0]);
+  res.json({ ...rows[0], izin: [...req.izin] });
 }
 
 // PATCH /api/kasir/rekening -> kantin menyimpan info rekening untuk pencairan uang QRIS

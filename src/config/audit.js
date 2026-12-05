@@ -16,6 +16,8 @@ const LABELS = [
   ["POST", /^\/admins$/, () => "Tambah akun admin baru"],
   ["PATCH", /^\/admins\/(\d+)$/, (m) => `Ubah akun / hak akses admin #${m[1]}`],
   ["DELETE", /^\/admins\/(\d+)$/, (m) => `Hapus akun admin #${m[1]}`],
+  ["PATCH", /^\/kasir\/(\d+)\/izin$/, (m) => `Ubah hak akses kasir #${m[1]}`],
+  ["PUT", /^\/customer-izin$/, () => "Ubah hak akses User Normal (Pelanggan)"],
   ["PUT", /^\/password$/, () => "Ganti password sendiri"],
   ["POST", /^\/setoran$/, () => "Catat setoran QRIS ke kantin"]
 ];

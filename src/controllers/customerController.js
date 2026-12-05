@@ -3,6 +3,7 @@ import { pool } from "../config/db.js";
 import { emitToTenant } from "../sockets/socket.js";
 import { HttpError, toInt } from "../utils.js";
 import { gatewayOn, mockOn } from "../config/mutasiku.js";
+import { getCustomerIzin } from "../config/settings.js";
 import { batalkanSubOrder, bersihAlasan } from "./cancelService.js";
 import { cleanupStaleOrders } from "../config/cleanup.js";
 
@@ -29,11 +30,21 @@ export async function getTableByQR(req, res) {
 
 // GET /api/customer/config -> pengaturan umum untuk tampilan pelanggan
 export async function getConfig(req, res) {
-  res.json({ qris_aktif: gatewayOn(), mock: mockOn() });
+  const set = new Set(await getCustomerIzin());
+  res.json({
+    qris_aktif: gatewayOn() && set.has("bayar_qris"),
+    cash_aktif: set.has("bayar_cash"),
+    akses_kantin: set.has("akses_kantin"),
+    pesan_makan: set.has("pesan_makan"),
+    mock: mockOn()
+  });
 }
 
 // GET /api/customer/tenants -> daftar kantin beserta antrian aktif saat ini
 export async function getTenants(req, res) {
+  if (!(await getCustomerIzin()).includes("akses_kantin")) {
+    throw new HttpError(403, "Layanan pemesanan sedang dinonaktifkan sementara oleh pengelola");
+  }
   const [rows] = await pool.query(
     `SELECT t.id, t.nama_kantin, t.foto, t.status,
             COALESCE(q.antrian_aktif, 0) AS antrian_aktif
@@ -53,6 +64,9 @@ export async function getTenants(req, res) {
 
 // GET /api/customer/menus -> semua menu dari semua kantin (untuk pencarian & perbandingan harga)
 export async function getAllMenus(req, res) {
+  if (!(await getCustomerIzin()).includes("akses_kantin")) {
+    throw new HttpError(403, "Layanan pemesanan sedang dinonaktifkan sementara oleh pengelola");
+  }
   const [rows] = await pool.query(
     `SELECT m.*, m.foto AS image_url,
             t.nama_kantin, t.status AS kantin_status
@@ -64,6 +78,9 @@ export async function getAllMenus(req, res) {
 
 // GET /api/customer/tenants/:tenantId/menus
 export async function getMenusByTenant(req, res) {
+  if (!(await getCustomerIzin()).includes("akses_kantin")) {
+    throw new HttpError(403, "Layanan pemesanan sedang dinonaktifkan sementara oleh pengelola");
+  }
   const tenantId = toInt(req.params.tenantId);
   if (Number.isNaN(tenantId)) throw new HttpError(400, "ID kantin tidak valid");
   const [rows] = await pool.query(
@@ -84,8 +101,13 @@ export async function checkout(req, res) {
   if (Number.isNaN(tableId) || !Array.isArray(carts) || carts.length === 0 || carts.length > 10) {
     throw new HttpError(400, "Data pesanan tidak lengkap");
   }
+  const izin = new Set(await getCustomerIzin());
+  if (!izin.has("akses_kantin") || !izin.has("pesan_makan")) {
+    throw new HttpError(403, "Pemesanan sedang dinonaktifkan sementara oleh pengelola");
+  }
   if (!["qris", "cash"].includes(metode)) throw new HttpError(400, "Metode pembayaran tidak valid");
-  if (metode === "qris" && !gatewayOn()) throw new HttpError(409, "QRIS belum aktif, pilih bayar Cash");
+  if (metode === "qris" && (!gatewayOn() || !izin.has("bayar_qris"))) throw new HttpError(409, "Pembayaran QRIS sedang tidak aktif");
+  if (metode === "cash" && !izin.has("bayar_cash")) throw new HttpError(409, "Pembayaran Cash sedang tidak aktif");
   if (new Set(carts.map((c) => toInt(c?.tenant_id))).size !== carts.length) throw new HttpError(400, "Kantin yang sama muncul dua kali di keranjang");
 
   const conn = await pool.getConnection();

@@ -1,4 +1,6 @@
 import { parseIzin, IZIN_VALID } from "../middleware/authDev.js";
+import { IZIN_KASIR_VALID, parseIzinKasir } from "../middleware/authKasir.js";
+import { IZIN_CUSTOMER_VALID, getCustomerIzin, setCustomerIzin } from "../config/settings.js";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -430,6 +432,8 @@ export async function listAllUsers(req, res) {
        (SELECT COUNT(*) FROM orders WHERE DATE(created_at) = CURDATE()) AS pesanan_hari_ini`
   );
 
+  const customerIzin = await getCustomerIzin();
+
   const users = rows.map((u) => ({
     id: u.id,
     username: u.username,
@@ -439,12 +443,15 @@ export async function listAllUsers(req, res) {
     nama_kantin: u.nama_kantin || null,
     tenant_status: u.tenant_status || null,
     created_at: u.created_at,
-    izin: u.role === "dev" ? [...IZIN_VALID] : u.role === "admin" ? parseIzin(u.izin) : []
+    izin: u.role === "dev" ? [...IZIN_VALID] : u.role === "admin" ? parseIzin(u.izin) : parseIzinKasir(u.izin)
   }));
 
   res.json({
     users,
     izin_admin_valid: IZIN_VALID,
+    izin_kasir_valid: IZIN_KASIR_VALID,
+    izin_customer_valid: IZIN_CUSTOMER_VALID,
+    customer_izin: customerIzin,
     pelanggan: {
       total_meja: Number(pelanggan?.total_meja || 0),
       total_pesanan: Number(pelanggan?.total_pesanan || 0),
@@ -508,6 +515,23 @@ export async function deleteAdminAccount(req, res) {
   const [r] = await pool.query("DELETE FROM users WHERE id = ? AND role = 'admin'", [id]);
   if (r.affectedRows === 0) throw new HttpError(404, "Akun admin tidak ditemukan");
   res.json({ message: "Akun admin dihapus" });
+}
+
+// PATCH /api/dev/kasir/:id/izin -> atur hak akses akun kasir kantin
+export async function updateKasirIzin(req, res) {
+  const id = toInt(req.params.id);
+  if (Number.isNaN(id)) throw new HttpError(400, "ID user tidak valid");
+  const [ex] = await pool.query("SELECT id FROM users WHERE id = ? AND role = 'kasir'", [id]);
+  if (!ex[0]) throw new HttpError(404, "Akun kasir tidak ditemukan");
+  const list = Array.isArray(req.body?.izin) ? parseIzinKasir(req.body.izin.map(String).join(",")) : [];
+  await pool.query("UPDATE users SET izin = ? WHERE id = ? AND role = 'kasir'", [list.join(","), id]);
+  res.json({ izin: list, message: "Hak akses kasir diperbarui" });
+}
+
+// PUT /api/dev/customer-izin -> atur hak akses User Normal (Pelanggan)
+export async function updateCustomerIzin(req, res) {
+  const list = await setCustomerIzin(Array.isArray(req.body?.izin) ? req.body.izin : []);
+  res.json({ izin: list, message: "Hak akses pelanggan diperbarui" });
 }
 
 

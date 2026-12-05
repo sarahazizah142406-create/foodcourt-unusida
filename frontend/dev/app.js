@@ -757,47 +757,72 @@ const IZIN_LABEL = {
   kantin_lihat: "Lihat daftar kantin", kantin_tambah: "Tambah kantin baru", kantin_edit: "Edit nama & foto kantin",
   kantin_status: "Buka / tutup kantin", rekap: "Lihat rekap pembayaran", meja: "Kelola meja & QR"
 };
-const SUPER_ADMIN_PERMS = [
-  "Akses Penuh Seluruh Sistem", "Kelola Kantin & Akun Kasir", "Kelola User & Hak Akses",
-  "Rekap & Setoran QRIS", "Meja & QR", "Log Aktivitas"
+const KASIR_IZIN_LABEL = {
+  pesanan: "Kelola pesanan & bayar",
+  menu: "Kelola daftar menu",
+  laporan: "Lihat & ekspor laporan",
+  status_kantin: "Buka / tutup kantin",
+  rekening: "Atur rekening QRIS"
+};
+const CUSTOMER_IZIN_LABEL = {
+  akses_kantin: "Lihat daftar kantin & menu",
+  pesan_makan: "Pesan makanan (Checkout)",
+  bayar_qris: "Pembayaran via QRIS",
+  bayar_cash: "Pembayaran via Cash"
+};
+const SUPER_ADMIN_TOGGLES = [
+  "Akses penuh seluruh sistem", "Kelola kantin & akun kasir", "Kelola user & hak akses",
+  "Rekap & setoran QRIS", "Kelola meja & QR", "Log aktivitas (Audit Log)"
 ];
-const KASIR_PERMS = [
-  "Pesanan Masuk Realtime", "Konfirmasi Bayar Cash", "Cetak Nota",
-  "Kelola Menu Kantin", "Buka / Tutup Kantin", "Rekening Pencairan QRIS", "Laporan Pendapatan"
-];
-const CUSTOMER_PERMS = [
-  "Scan QR Meja (Tanpa Login)", "Lihat Kantin & Menu", "Pesan Multi-Kantin",
-  "Bayar QRIS / Cash", "Lacak Pesanan Realtime", "Batalkan Sebelum Diproses"
-];
+const savingPermTargets = new Set();
+
+function toggleRowHtml(label, on, attrs = "", locked = false) {
+  return `<div class="perm-row ${locked ? "locked" : ""}" ${locked ? "" : attrs}><span>${esc(label)}</span><button type="button" class="sw sm ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${locked ? 'disabled title="Super Admin selalu memiliki akses penuh"' : ""}></button></div>`;
+}
 
 function adminUserModal(u = null, semuaIzin = Object.keys(IZIN_LABEL)) {
   const isEdit = Boolean(u);
-  const currentIzin = u?.izin || [];
+  const selected = new Set(u?.izin || []);
   const s = openSheet(`
     <div class="sheet-head"><div><h3>${isEdit ? `Edit Admin @${esc(u.username)}` : "Tambah Akun Admin"}</h3>
-      <p>Admin login di halaman Panel Admin (/admin/ atau /dev/) dan hanya bisa mengakses fitur yang dicentang.</p></div>
+      <p>Admin login di halaman Panel Admin (/admin/ atau /dev/) dan hanya bisa mengakses fitur yang dinyalakan.</p></div>
       <button class="btn ghost icon sm" data-close aria-label="Tutup">${icon("x")}</button></div>
     <div class="field"><label for="adU">Username</label><input class="input" id="adU" value="${esc(u?.username || "")}" autocapitalize="none" placeholder="admin_baru"></div>
     <div class="field"><label for="adP">Password ${isEdit ? "baru (kosongkan jika tidak diganti)" : "(min. 6 karakter)"}</label><input class="input" id="adP" type="password" autocomplete="new-password" placeholder="${isEdit ? "Kosongkan jika tetap" : "Minimal 6 karakter"}"></div>
     <div class="label" style="margin:12px 0 6px">Hak akses</div>
-    ${semuaIzin.map((k) => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer"><input type="checkbox" data-izin="${k}" ${currentIzin.includes(k) ? "checked" : ""}> ${esc(IZIN_LABEL[k] || k)}</label>`).join("")}
+    <div class="perm-grid">${semuaIzin.map((k) => toggleRowHtml(IZIN_LABEL[k] || k, selected.has(k), `data-m-izin="${k}"`)).join("")}</div>
     <p class="hint" style="margin:10px 0 0">Fitur khusus Super Admin (kelola user & admin, reset akun kasir, hapus kantin, audit log) tetap terkunci.</p>
     <div class="form-error" id="adErr" hidden></div>
     <div class="sheet-actions"><button class="btn ghost" data-close>Batal</button><button class="btn" id="adSave">${isEdit ? "Simpan Perubahan" : "Buat Akun Admin"}</button></div>`);
 
-  const boxes = Array.from($$("[data-izin]", s.el));
-  const lihat = boxes.find((b) => b.dataset.izin === "kantin_lihat");
-  boxes.forEach((b) => b.addEventListener("change", () => {
-    const k = b.dataset.izin;
-    if (k.startsWith("kantin_") && k !== "kantin_lihat" && b.checked && lihat) lihat.checked = true;
-    if (b === lihat && !b.checked) boxes.forEach((x) => { if (x.dataset.izin.startsWith("kantin_")) x.checked = false; });
+  const rows = Array.from($$("[data-m-izin]", s.el));
+  const syncModalSwitches = () => {
+    rows.forEach((row) => {
+      const on = selected.has(row.dataset.mIzin);
+      const sw = row.querySelector("button.sw");
+      if (sw) {
+        sw.classList.toggle("on", on);
+        sw.setAttribute("aria-checked", String(on));
+      }
+    });
+  };
+  rows.forEach((row) => row.addEventListener("click", () => {
+    const k = row.dataset.mIzin;
+    if (selected.has(k)) {
+      selected.delete(k);
+      if (k === "kantin_lihat") [...selected].forEach((x) => { if (x.startsWith("kantin_")) selected.delete(x); });
+    } else {
+      selected.add(k);
+      if (k.startsWith("kantin_") && k !== "kantin_lihat") selected.add("kantin_lihat");
+    }
+    syncModalSwitches();
   }));
 
   $("#adSave", s.el).addEventListener("click", async (ev) => {
     const err = $("#adErr", s.el); err.hidden = true;
     const username = $("#adU", s.el).value.trim();
     const password = $("#adP", s.el).value;
-    const izin = boxes.filter((b) => b.checked).map((b) => b.dataset.izin);
+    const izin = semuaIzin.filter((k) => selected.has(k));
     if (!username) { err.textContent = "Username wajib diisi."; err.hidden = false; return; }
     if (!isEdit && password.length < 6) { err.textContent = "Password minimal 6 karakter."; err.hidden = false; return; }
     const b = ev.currentTarget; b.disabled = true; b.textContent = "Menyimpan...";
@@ -826,6 +851,10 @@ function drawUsersList() {
   const f = state.userFilter || "all";
   const q = String(state.userQuery || "").trim().toLowerCase();
 
+  const adminKeys = d.izin_admin_valid || Object.keys(IZIN_LABEL);
+  const kasirKeys = d.izin_kasir_valid || Object.keys(KASIR_IZIN_LABEL);
+  const custKeys = d.izin_customer_valid || Object.keys(CUSTOMER_IZIN_LABEL);
+
   const matchUsers = d.users.filter((u) => {
     if (f !== "all" && u.role !== f) return false;
     if (!q) return true;
@@ -849,13 +878,12 @@ function drawUsersList() {
               <button class="btn ghost sm" data-usr-pw>${icon("key", "sm")}Ganti Password</button>
             </div>
           </div>
-          <div class="usr-perms">${SUPER_ADMIN_PERMS.map((p) => `<span class="perm-tag">${esc(p)}</span>`).join("")}</div>
+          <div class="perm-grid">${SUPER_ADMIN_TOGGLES.map((p) => toggleRowHtml(p, true, "", true)).join("")}</div>
         </article>`;
     }
     if (u.role === "admin") {
-      const perms = u.izin.length
-        ? u.izin.map((k) => `<span class="perm-tag">${esc(IZIN_LABEL[k] || k)}</span>`).join("")
-        : `<span class="badge">Belum ada hak akses aktif</span>`;
+      const busy = savingPermTargets.has(`admin:${u.id}`);
+      const set = new Set(u.izin || []);
       return `
         <article class="card usr-card">
           <div class="usr-top">
@@ -864,14 +892,16 @@ function drawUsersList() {
               <div class="usr-meta">Panel Admin (/admin/) &middot; Dibuat ${esc(tgl)}</div>
             </div>
             <div class="usr-actions">
-              <button class="btn ghost sm" data-adm-edit="${u.id}">${icon("pencil", "sm")}Edit &amp; Akses</button>
+              <button class="btn ghost sm" data-adm-edit="${u.id}">${icon("pencil", "sm")}Edit Akun</button>
               <button class="btn danger-soft sm" data-adm-del="${u.id}">${icon("trash", "sm")}Hapus</button>
             </div>
           </div>
-          <div class="usr-perms">${perms}</div>
+          <div class="perm-grid">${adminKeys.map((k) => toggleRowHtml(IZIN_LABEL[k] || k, set.has(k), `data-tg-role="admin" data-tg-id="${u.id}" data-tg-key="${k}"`, busy)).join("")}</div>
         </article>`;
     }
     const open = u.tenant_status === "buka";
+    const busy = savingPermTargets.has(`kasir:${u.id}`);
+    const set = new Set(u.izin || []);
     return `
       <article class="card usr-card">
         <div class="usr-top">
@@ -885,12 +915,14 @@ function drawUsersList() {
           </div>
           ${u.tenant_id ? `<div class="usr-actions"><button class="btn ghost sm" data-usr-kasir="${u.id}">${icon("key", "sm")}Edit / Reset Akun</button></div>` : ""}
         </div>
-        <div class="usr-perms">${KASIR_PERMS.map((p) => `<span class="perm-tag">${esc(p)}</span>`).join("")}</div>
+        <div class="perm-grid">${kasirKeys.map((k) => toggleRowHtml(KASIR_IZIN_LABEL[k] || k, set.has(k), `data-tg-role="kasir" data-tg-id="${u.id}" data-tg-key="${k}"`, busy)).join("")}</div>
       </article>`;
   });
 
   if (showCustomer) {
     const p = d.pelanggan || {};
+    const busy = savingPermTargets.has("customer:all");
+    const cSet = new Set(d.customer_izin || custKeys);
     cards.push(`
       <article class="card usr-card">
         <div class="usr-top">
@@ -899,7 +931,7 @@ function drawUsersList() {
             <div class="usr-meta">Akses via scan QR meja (/customer/) &middot; ${p.total_meja || 0} meja aktif &middot; ${p.total_pesanan || 0} total pesanan (${p.pesanan_hari_ini || 0} hari ini)</div>
           </div>
         </div>
-        <div class="usr-perms">${CUSTOMER_PERMS.map((x) => `<span class="perm-tag">${esc(x)}</span>`).join("")}</div>
+        <div class="perm-grid">${custKeys.map((k) => toggleRowHtml(CUSTOMER_IZIN_LABEL[k] || k, cSet.has(k), `data-tg-role="customer" data-tg-key="${k}"`, busy)).join("")}</div>
       </article>`);
   }
 
@@ -924,12 +956,6 @@ async function viewAdmin() {
     ["kasir", `Kasir Kantin (${cnt("kasir")})`],
     ["customer", "User Normal (QR)"]
   ];
-  const roleCards = [
-    { key: "dev", title: "Super Admin", badge: "amber", path: "/admin/ (atau /dev/)", items: d.hak_akses_peran?.dev || [] },
-    { key: "admin", title: "Admin", badge: "blue", path: "/admin/ (atau /dev/)", items: d.hak_akses_peran?.admin || [] },
-    { key: "kasir", title: "Kasir Kantin", badge: "green", path: "/kantin/", items: d.hak_akses_peran?.kasir || [] },
-    { key: "customer", title: "User Normal / Pelanggan", badge: "", path: "/customer/ (Tanpa Login)", items: d.hak_akses_peran?.customer || [] }
-  ];
 
   content().innerHTML = `
     <div class="stats">
@@ -945,15 +971,7 @@ async function viewAdmin() {
     <div class="toolbar" style="margin-bottom:12px">
       <div class="search">${icon("search")}<input class="input" id="uq" placeholder="Cari username, peran, atau nama kantin..." value="${esc(state.userQuery || "")}"></div>
     </div>
-    <div class="usr-grid" id="usrList"></div>
-    <div class="section-title"><h2>Matriks Hak Akses Setiap Peran</h2></div>
-    <div class="role-grid">
-      ${roleCards.map((rc) => `
-        <div class="card role-card">
-          <div class="role-head"><h3>${esc(rc.title)}</h3><span class="badge ${rc.badge}">${esc(rc.path)}</span></div>
-          <ul class="role-list">${rc.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>
-        </div>`).join("")}
-    </div>`;
+    <div class="usr-grid" id="usrList"></div>`;
 
   $("#addAdm").addEventListener("click", () => adminUserModal(null, d.izin_admin_valid));
   $("#usrChips").addEventListener("click", (e) => {
@@ -967,6 +985,69 @@ async function viewAdmin() {
 }
 
 document.addEventListener("click", async (e) => {
+  const tgRow = e.target.closest("[data-tg-role]");
+  if (tgRow && state.usersData) {
+    const sw = tgRow.querySelector("button.sw");
+    if (!sw || sw.disabled) return;
+    const role = tgRow.dataset.tgRole;
+    const id = Number(tgRow.dataset.tgId || 0);
+    const key = tgRow.dataset.tgKey;
+    const targetKey = `${role}:${id || "all"}`;
+    if (savingPermTargets.has(targetKey)) return;
+
+    const backup = JSON.parse(JSON.stringify(state.usersData));
+    savingPermTargets.add(targetKey);
+    try {
+      if (role === "admin") {
+        const u = state.usersData.users.find((x) => x.id === id);
+        if (!u) return;
+        const set = new Set(u.izin || []);
+        if (set.has(key)) {
+          set.delete(key);
+          if (key === "kantin_lihat") [...set].forEach((k) => { if (k.startsWith("kantin_")) set.delete(k); });
+        } else {
+          set.add(key);
+          if (key.startsWith("kantin_") && key !== "kantin_lihat") set.add("kantin_lihat");
+        }
+        const nextIzin = (state.usersData.izin_admin_valid || Object.keys(IZIN_LABEL)).filter((k) => set.has(k));
+        u.izin = nextIzin;
+        drawUsersList();
+        await call(`/api/dev/admins/${id}`, { method: "PATCH", body: { izin: nextIzin } });
+        toast(`Hak akses @${u.username} diperbarui`, "success");
+      } else if (role === "kasir") {
+        const u = state.usersData.users.find((x) => x.id === id);
+        if (!u) return;
+        const set = new Set(u.izin || []);
+        if (set.has(key)) set.delete(key); else set.add(key);
+        const nextIzin = (state.usersData.izin_kasir_valid || Object.keys(KASIR_IZIN_LABEL)).filter((k) => set.has(k));
+        u.izin = nextIzin;
+        drawUsersList();
+        await call(`/api/dev/kasir/${id}/izin`, { method: "PATCH", body: { izin: nextIzin } });
+        toast(`Hak akses @${u.username} diperbarui`, "success");
+      } else if (role === "customer") {
+        const set = new Set(state.usersData.customer_izin || Object.keys(CUSTOMER_IZIN_LABEL));
+        if (set.has(key)) {
+          set.delete(key);
+          if (key === "akses_kantin") set.delete("pesan_makan");
+        } else {
+          set.add(key);
+          if (key === "pesan_makan") set.add("akses_kantin");
+        }
+        const nextIzin = (state.usersData.izin_customer_valid || Object.keys(CUSTOMER_IZIN_LABEL)).filter((k) => set.has(k));
+        state.usersData.customer_izin = nextIzin;
+        drawUsersList();
+        await call("/api/dev/customer-izin", { method: "PUT", body: { izin: nextIzin } });
+        toast("Hak akses User Normal diperbarui", "success");
+      }
+    } catch (err) {
+      state.usersData = backup;
+      fail(err, "Gagal memperbarui hak akses");
+    } finally {
+      savingPermTargets.delete(targetKey);
+      drawUsersList();
+    }
+    return;
+  }
   if (e.target.closest("[data-usr-pw]")) { passwordModal(); return; }
   const ed = e.target.closest("[data-adm-edit]");
   if (ed) {

@@ -12,13 +12,21 @@ const isSelesai = (o) => o.status_order === "diambil" || o.status_order === "dib
 const state = {
   table: null,
   tenants: [],
-  cfg: { qris_aktif: false },            // pengaturan dari server (QRIS aktif atau tidak)
+  cfg: { qris_aktif: false, cash_aktif: true, akses_kantin: true, pesan_makan: true }, // pengaturan dari server
   payMethod: store.get("fc_pay_v3", null), // "qris" | "cash" — berlaku untuk seluruh pesanan
   cart: store.get("fc_cart_v3", {}),     // { [tenantId]: { nama_kantin, catatan, tipe_makan, items: { [menuId]: {nama, harga, qty} } } }
   orders: [],                             // status pesanan dari server
   highlight: null                         // order_id yang baru dibuat
 };
-const payMethodNow = () => (state.cfg.qris_aktif && state.payMethod !== "cash" ? "qris" : "cash");
+const payMethodNow = () => {
+  const qOn = Boolean(state.cfg.qris_aktif);
+  const cOn = state.cfg.cash_aktif !== false;
+  if (state.payMethod === "qris" && qOn) return "qris";
+  if (state.payMethod === "cash" && cOn) return "cash";
+  if (qOn) return "qris";
+  if (cOn) return "cash";
+  return null;
+};
 
 const $app = document.getElementById("app");
 
@@ -382,6 +390,13 @@ async function viewCart() {
   }
   if (!state.tenants.length) { try { await fetchTenants(); } catch { /* tetap lanjut */ } }
   const m = payMethodNow();
+  const cOn = state.cfg.cash_aktif !== false;
+  const orderDisabled = state.cfg.pesan_makan === false || !m;
+  const orderBtnLabel = state.cfg.pesan_makan === false
+    ? "Pemesanan sedang dinonaktifkan"
+    : !m
+      ? "Metode bayar belum tersedia"
+      : (m === "qris" ? "Pesan & bayar QRIS" : "Pesan sekarang");
   view().innerHTML = `
     <h1 class="page-title">Keranjang</h1>
     
@@ -390,11 +405,11 @@ async function viewCart() {
       <div class="label">Cara bayar</div>
       <div class="pay-opts">
         <button class="pay-opt ${m === "qris" ? "active" : ""}" data-pay="qris" ${state.cfg.qris_aktif ? "" : "disabled"}>${icon("qr")}<span><strong>QRIS</strong><small>${state.cfg.qris_aktif ? "Satu QR untuk semua kantin" : "Belum tersedia"}</small></span></button>
-        <button class="pay-opt ${m === "cash" ? "active" : ""}" data-pay="cash">${icon("cash")}<span><strong>Cash</strong><small>Bayar di kasir tiap kantin</small></span></button>
+        <button class="pay-opt ${m === "cash" ? "active" : ""}" data-pay="cash" ${cOn ? "" : "disabled"}>${icon("cash")}<span><strong>Cash</strong><small>${cOn ? "Bayar di kasir tiap kantin" : "Belum tersedia"}</small></span></button>
       </div>
       
       <div class="total"><span>Total (${ids.length} kantin)</span><span>${rupiah(cartTotal())}</span></div>
-      <button class="btn block" id="placeOrder">${m === "qris" ? "Pesan & bayar QRIS" : "Pesan sekarang"}</button>
+      <button class="btn block" id="placeOrder" ${orderDisabled ? "disabled" : ""}>${orderBtnLabel}</button>
     </section>`;
 }
 
@@ -578,6 +593,10 @@ async function placeOrder(btn) {
     return;
   }
   const metode = payMethodNow();
+  if (!metode) {
+    toast("Metode pembayaran sedang tidak tersedia", "error");
+    return;
+  }
   btn.disabled = true;
   FC.notify.ask(); // klik ini adalah sentuhan pengguna, jadi izin notifikasi boleh diminta sekarang
   const label = btn.textContent;
