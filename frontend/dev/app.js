@@ -3,7 +3,7 @@
    ============================================================ */
 const { api, esc, rupiah, icon, toast, safeImg, store, openSheet, confirmDialog, compressImage, $, $$ } = FC;
 
-const state = { token: store.get("fc_dev_token"), username: store.get("fc_dev_user"), role: store.get("fc_dev_role") || "dev", izin: (store.get("fc_dev_izin") || "").split(",").filter(Boolean), tab: "kantin", tenants: [], tables: [], metrics: null, userFilter: "all", userQuery: "", usersData: null };
+const state = { token: store.get("fc_dev_token"), username: store.get("fc_dev_user"), role: store.get("fc_dev_role") || "dev", izin: (store.get("fc_dev_izin") || "").split(",").filter(Boolean), tab: "kantin", tenants: [], tables: [], metrics: null, userFilter: "all", userQuery: "", usersData: null, openUserKey: null };
 const ROLE_LABEL = { dev: "Super Admin", admin: "Admin", kasir: "Kasir Kantin", customer: "User Normal (Pelanggan)" };
 const displayName = (username, role) => (role === "dev" && username === "admin_dev" ? "Super Admin" : username || "-");
 const $root = document.getElementById("root");
@@ -844,6 +844,30 @@ function adminUserModal(u = null, semuaIzin = Object.keys(IZIN_LABEL)) {
   });
 }
 
+function renderUserAccordion({ key, title, badgesHtml = "", subHtml = "", summaryText = "", summaryTone = "", metaHtml = "", actionsHtml = "", togglesHtml = "" }) {
+  const isOpen = state.openUserKey === key;
+  return `
+    <div class="usr-item ${isOpen ? "open" : ""}">
+      <button type="button" class="usr-row-head" data-usr-toggle="${esc(key)}" aria-expanded="${isOpen}">
+        <div class="usr-row-main">
+          <div class="usr-id"><b>${title}</b>${badgesHtml}</div>
+          ${subHtml ? `<div class="usr-meta">${subHtml}</div>` : ""}
+        </div>
+        <div class="usr-row-right">
+          <span class="badge ${esc(summaryTone)}">${esc(summaryText)}</span>
+          <span class="usr-chev">${icon("chev", "sm")}</span>
+        </div>
+      </button>
+      <div class="usr-row-body" ${isOpen ? "" : "hidden"}>
+        <div class="usr-row-bar">
+          <div>${metaHtml}</div>
+          ${actionsHtml ? `<div class="usr-actions">${actionsHtml}</div>` : ""}
+        </div>
+        <div class="perm-grid">${togglesHtml}</div>
+      </div>
+    </div>`;
+}
+
 function drawUsersList() {
   const el = $("#usrList");
   const d = state.usersData;
@@ -854,6 +878,7 @@ function drawUsersList() {
   const adminKeys = d.izin_admin_valid || Object.keys(IZIN_LABEL);
   const kasirKeys = d.izin_kasir_valid || Object.keys(KASIR_IZIN_LABEL);
   const custKeys = d.izin_customer_valid || Object.keys(CUSTOMER_IZIN_LABEL);
+  const toneOf = (n, tot) => (n >= tot ? "green" : n > 0 ? "blue" : "");
 
   const matchUsers = d.users.filter((u) => {
     if (f !== "all" && u.role !== f) return false;
@@ -862,81 +887,94 @@ function drawUsersList() {
     return hay.includes(q);
   });
 
-  const showCustomer = (f === "all" || f === "customer") && (!q || "user normal pelanggan customer meja qr".includes(q));
+  const devItems = [];
+  const adminItems = [];
+  const kasirItems = [];
 
-  const cards = matchUsers.map((u) => {
+  matchUsers.forEach((u) => {
     const tgl = u.created_at ? new Date(u.created_at).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
     if (u.role === "dev") {
-      return `
-        <article class="card usr-card">
-          <div class="usr-top">
-            <div>
-              <div class="usr-id"><b>${esc(displayName(u.username, u.role))}</b><span class="badge amber">Super Admin</span></div>
-              <div class="usr-meta">Login: <code>admin</code> / <code>${esc(u.username)}</code> &middot; Dibuat ${esc(tgl)}</div>
-            </div>
-            <div class="usr-actions">
-              <button class="btn ghost sm" data-usr-pw>${icon("key", "sm")}Ganti Password</button>
-            </div>
-          </div>
-          <div class="perm-grid">${SUPER_ADMIN_TOGGLES.map((p) => toggleRowHtml(p, true, "", true)).join("")}</div>
-        </article>`;
-    }
-    if (u.role === "admin") {
+      devItems.push(renderUserAccordion({
+        key: `dev:${u.id}`,
+        title: esc(displayName(u.username, u.role)),
+        badgesHtml: `<span class="badge amber">Super Admin</span>`,
+        subHtml: `Login: <code>admin</code> / <code>${esc(u.username)}</code>`,
+        summaryText: "Akses penuh",
+        summaryTone: "green",
+        metaHtml: `Panel Admin (/admin/) &middot; Dibuat ${esc(tgl)}`,
+        actionsHtml: `<button class="btn ghost sm" data-usr-pw>${icon("key", "sm")}Ganti Password</button>`,
+        togglesHtml: SUPER_ADMIN_TOGGLES.map((p) => toggleRowHtml(p, true, "", true)).join("")
+      }));
+    } else if (u.role === "admin") {
       const busy = savingPermTargets.has(`admin:${u.id}`);
       const set = new Set(u.izin || []);
-      return `
-        <article class="card usr-card">
-          <div class="usr-top">
-            <div>
-              <div class="usr-id"><b>@${esc(u.username)}</b><span class="badge blue">Admin</span></div>
-              <div class="usr-meta">Panel Admin (/admin/) &middot; Dibuat ${esc(tgl)}</div>
-            </div>
-            <div class="usr-actions">
-              <button class="btn ghost sm" data-adm-edit="${u.id}">${icon("pencil", "sm")}Edit Akun</button>
-              <button class="btn danger-soft sm" data-adm-del="${u.id}">${icon("trash", "sm")}Hapus</button>
-            </div>
-          </div>
-          <div class="perm-grid">${adminKeys.map((k) => toggleRowHtml(IZIN_LABEL[k] || k, set.has(k), `data-tg-role="admin" data-tg-id="${u.id}" data-tg-key="${k}"`, busy)).join("")}</div>
-        </article>`;
+      const activeCount = adminKeys.filter((k) => set.has(k)).length;
+      adminItems.push(renderUserAccordion({
+        key: `admin:${u.id}`,
+        title: `@${esc(u.username)}`,
+        badgesHtml: `<span class="badge blue">Admin</span>`,
+        subHtml: `Panel Admin (/admin/)`,
+        summaryText: `${activeCount}/${adminKeys.length} aktif`,
+        summaryTone: toneOf(activeCount, adminKeys.length),
+        metaHtml: `Dibuat ${esc(tgl)} &middot; Klik saklar untuk atur akses`,
+        actionsHtml: `<button class="btn ghost sm" data-adm-edit="${u.id}">${icon("pencil", "sm")}Edit Akun</button><button class="btn danger-soft sm" data-adm-del="${u.id}">${icon("trash", "sm")}Hapus</button>`,
+        togglesHtml: adminKeys.map((k) => toggleRowHtml(IZIN_LABEL[k] || k, set.has(k), `data-tg-role="admin" data-tg-id="${u.id}" data-tg-key="${k}"`, busy)).join("")
+      }));
+    } else {
+      const open = u.tenant_status === "buka";
+      const busy = savingPermTargets.has(`kasir:${u.id}`);
+      const set = new Set(u.izin || []);
+      const activeCount = kasirKeys.filter((k) => set.has(k)).length;
+      kasirItems.push(renderUserAccordion({
+        key: `kasir:${u.id}`,
+        title: `@${esc(u.username)}`,
+        badgesHtml: u.nama_kantin ? `<span class="badge ${open ? "green" : ""}">${open ? "Buka" : "Tutup"}</span>` : "",
+        subHtml: u.nama_kantin ? `Kantin: <b>${esc(u.nama_kantin)}</b>` : "Belum terhubung ke kantin",
+        summaryText: `${activeCount}/${kasirKeys.length} aktif`,
+        summaryTone: toneOf(activeCount, kasirKeys.length),
+        metaHtml: `Dashboard Kantin (/kantin/) &middot; Dibuat ${esc(tgl)}`,
+        actionsHtml: u.tenant_id ? `<button class="btn ghost sm" data-usr-kasir="${u.id}">${icon("key", "sm")}Edit / Reset Akun</button>` : "",
+        togglesHtml: kasirKeys.map((k) => toggleRowHtml(KASIR_IZIN_LABEL[k] || k, set.has(k), `data-tg-role="kasir" data-tg-id="${u.id}" data-tg-key="${k}"`, busy)).join("")
+      }));
     }
-    const open = u.tenant_status === "buka";
-    const busy = savingPermTargets.has(`kasir:${u.id}`);
-    const set = new Set(u.izin || []);
-    return `
-      <article class="card usr-card">
-        <div class="usr-top">
-          <div>
-            <div class="usr-id">
-              <b>@${esc(u.username)}</b>
-              <span class="badge green">Kasir Kantin</span>
-              ${u.nama_kantin ? `<span class="badge ${open ? "green" : ""}">${open ? "Buka" : "Tutup"}</span>` : ""}
-            </div>
-            <div class="usr-meta">${u.nama_kantin ? `Kantin: <b>${esc(u.nama_kantin)}</b>` : "Belum terhubung ke kantin"} &middot; Dashboard (/kantin/) &middot; Dibuat ${esc(tgl)}</div>
-          </div>
-          ${u.tenant_id ? `<div class="usr-actions"><button class="btn ghost sm" data-usr-kasir="${u.id}">${icon("key", "sm")}Edit / Reset Akun</button></div>` : ""}
-        </div>
-        <div class="perm-grid">${kasirKeys.map((k) => toggleRowHtml(KASIR_IZIN_LABEL[k] || k, set.has(k), `data-tg-role="kasir" data-tg-id="${u.id}" data-tg-key="${k}"`, busy)).join("")}</div>
-      </article>`;
   });
 
+  const customerItems = [];
+  const showCustomer = (f === "all" || f === "customer") && (!q || "user normal pelanggan customer meja qr".includes(q));
   if (showCustomer) {
     const p = d.pelanggan || {};
     const busy = savingPermTargets.has("customer:all");
     const cSet = new Set(d.customer_izin || custKeys);
-    cards.push(`
-      <article class="card usr-card">
-        <div class="usr-top">
-          <div>
-            <div class="usr-id"><b>Pelanggan Food Court</b><span class="badge">User Normal · Tanpa Login</span></div>
-            <div class="usr-meta">Akses via scan QR meja (/customer/) &middot; ${p.total_meja || 0} meja aktif &middot; ${p.total_pesanan || 0} total pesanan (${p.pesanan_hari_ini || 0} hari ini)</div>
-          </div>
-        </div>
-        <div class="perm-grid">${custKeys.map((k) => toggleRowHtml(CUSTOMER_IZIN_LABEL[k] || k, cSet.has(k), `data-tg-role="customer" data-tg-key="${k}"`, busy)).join("")}</div>
-      </article>`);
+    const activeCount = custKeys.filter((k) => cSet.has(k)).length;
+    customerItems.push(renderUserAccordion({
+      key: "customer:all",
+      title: "Pelanggan Food Court",
+      badgesHtml: `<span class="badge">Tanpa Login</span>`,
+      subHtml: `${p.total_meja || 0} meja QR aktif &middot; ${p.total_pesanan || 0} pesanan (${p.pesanan_hari_ini || 0} hari ini)`,
+      summaryText: `${activeCount}/${custKeys.length} aktif`,
+      summaryTone: toneOf(activeCount, custKeys.length),
+      metaHtml: "Halaman Pelanggan (/customer/) &middot; Berlaku untuk semua meja",
+      actionsHtml: "",
+      togglesHtml: custKeys.map((k) => toggleRowHtml(CUSTOMER_IZIN_LABEL[k] || k, cSet.has(k), `data-tg-role="customer" data-tg-key="${k}"`, busy)).join("")
+    }));
   }
 
-  el.innerHTML = cards.length
-    ? cards.join("")
+  const groups = [
+    { title: "Super Admin", badge: "amber", sub: "Pengelola utama sistem", items: devItems },
+    { title: "Admin", badge: "blue", sub: "Pengelola terbatas (/admin/)", items: adminItems },
+    { title: "Kasir Kantin", badge: "green", sub: "Akun stan kantin (/kantin/)", items: kasirItems },
+    { title: "User Normal / Pelanggan", badge: "", sub: "Akses QR meja (/customer/)", items: customerItems }
+  ].filter((g) => g.items.length > 0);
+
+  el.innerHTML = groups.length
+    ? groups.map((g) => `
+      <section class="usr-group">
+        <div class="usr-group-head">
+          <div class="usr-group-title"><span>${esc(g.title)}</span><span class="badge ${g.badge}">${g.items.length}</span></div>
+          <span class="usr-group-sub">${esc(g.sub)}</span>
+        </div>
+        <div class="card usr-list-card">${g.items.join("")}</div>
+      </section>`).join("")
     : `<div class="state">${icon("users")}<h3>User tidak ditemukan</h3><p>Coba ubah filter atau kata kunci pencarian.</p></div>`;
 }
 
@@ -971,7 +1009,8 @@ async function viewAdmin() {
     <div class="toolbar" style="margin-bottom:12px">
       <div class="search">${icon("search")}<input class="input" id="uq" placeholder="Cari username, peran, atau nama kantin..." value="${esc(state.userQuery || "")}"></div>
     </div>
-    <div class="usr-grid" id="usrList"></div>`;
+    <p class="hint" style="margin:0 0 12px">Klik salah satu user di bawah untuk membuka atau mengatur toggle hak aksesnya.</p>
+    <div class="usr-groups" id="usrList"></div>`;
 
   $("#addAdm").addEventListener("click", () => adminUserModal(null, d.izin_admin_valid));
   $("#usrChips").addEventListener("click", (e) => {
@@ -985,6 +1024,13 @@ async function viewAdmin() {
 }
 
 document.addEventListener("click", async (e) => {
+  const tgOpen = e.target.closest("[data-usr-toggle]");
+  if (tgOpen) {
+    const k = tgOpen.dataset.usrToggle;
+    state.openUserKey = state.openUserKey === k ? null : k;
+    drawUsersList();
+    return;
+  }
   const tgRow = e.target.closest("[data-tg-role]");
   if (tgRow && state.usersData) {
     const sw = tgRow.querySelector("button.sw");

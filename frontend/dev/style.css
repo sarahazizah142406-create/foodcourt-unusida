@@ -159,13 +159,38 @@ main { padding: 20px 0 48px; }
   .print-doc small { display: block; margin-top: 8px; color: #555 !important; }
 }
 
-/* ---------- user & hak akses ---------- */
-.usr-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
-.usr-card { padding: 16px; display: grid; gap: 12px; border-radius: 16px; }
-.usr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* ---------- user & hak akses (kategori + accordion) ---------- */
+.usr-groups { display: grid; gap: 16px; }
+.usr-group { display: grid; gap: 8px; }
+.usr-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.usr-group-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--text); }
+.usr-group-sub { font-size: 12px; color: var(--muted); }
+.usr-list-card { padding: 0; overflow: hidden; border-radius: 16px; }
+.usr-item { border-bottom: 1px solid var(--line); }
+.usr-item:last-child { border-bottom: 0; }
+.usr-row-head {
+  width: 100%; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 13px 16px; transition: background .15s;
+}
+.usr-row-head:hover { background: var(--surface-2); }
+.usr-item.open .usr-row-head { background: var(--brand-soft); }
+.usr-row-main { min-width: 0; flex: 1; }
 .usr-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .usr-id b { font-size: 15px; }
 .usr-meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.usr-row-right { display: flex; align-items: center; gap: 10px; flex: none; }
+.usr-chev { display: inline-flex; color: var(--muted); transition: transform .2s ease; }
+.usr-item.open .usr-chev { transform: rotate(90deg); color: var(--brand-ink); }
+.usr-row-body {
+  padding: 12px 16px 16px; border-top: 1px dashed var(--line); background: var(--surface);
+  display: grid; gap: 12px;
+}
+.usr-row-body[hidden] { display: none; }
+.usr-row-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; font-size: 12.5px; color: var(--muted);
+}
 .usr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .perm-grid { display: grid; gap: 8px; grid-template-columns: 1fr; }
 @media (min-width: 640px) { .perm-grid { grid-template-columns: repeat(2, 1fr); } }
