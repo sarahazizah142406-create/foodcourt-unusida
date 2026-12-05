@@ -75,7 +75,12 @@ app.use("/api/dev", devRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api", (req, res) => res.status(404).json({ message: "Endpoint tidak ditemukan" }));
 
-// Frontend (customer / kantin / dev) dilayani langsung dari server ini
+// Frontend (customer / kantin / dev & admin) dilayani langsung dari server ini
+app.get("/admin", (req, res, next) => {
+  if (!req.originalUrl.split("?")[0].endsWith("/")) return res.redirect(301, "/admin/");
+  next();
+});
+app.use("/admin", express.static(path.join(FRONTEND_DIR, "dev"), { extensions: ["html"] }));
 app.use(express.static(FRONTEND_DIR, { extensions: ["html"] }));
 
 // Error handler terpusat
@@ -99,7 +104,7 @@ async function start() {
       console.log(`🚀 Server jalan di port ${PORT}`);
       console.log(`   Customer : http://localhost:${PORT}/customer/?qr=MEJA-01-A1B2C3`);
       console.log(`   Kantin   : http://localhost:${PORT}/kantin/`);
-      console.log(`   Panel Admin: http://localhost:${PORT}/dev/`);
+      console.log(`   Panel Admin: http://localhost:${PORT}/admin/ (atau /dev/)`);
     });
   } catch (err) {
     console.error("❌ Gagal start:", err.message);

@@ -17,7 +17,13 @@ export async function loginDev(req, res) {
     "SELECT id, username, password, role, izin FROM users WHERE username = ? AND role IN ('dev', 'admin')",
     [username]
   );
-  const user = rows[0];
+  let user = rows[0];
+  if (!user && username === "admin") {
+    const [fallback] = await pool.query(
+      "SELECT id, username, password, role, izin FROM users WHERE username = 'admin_dev' AND role = 'dev' LIMIT 1"
+    );
+    user = fallback[0];
+  }
   if (!user || !(await bcrypt.compare(password, user.password))) {
     throw new HttpError(401, "Username atau password salah");
   }
@@ -372,6 +378,136 @@ export async function setAdminAccount(req, res) {
 // GET /api/dev/me -> role + hak akses terbaru (dibaca dari database)
 export async function me(req, res) {
   res.json({ role: req.role, izin: req.role === "dev" ? IZIN_VALID : [...req.izin] });
+}
+
+// ---------- MANAJEMEN SELURUH USER & HAK AKSES (KHUSUS SUPER ADMIN) ----------
+const ROLE_LABEL_MAP = { dev: "Super Admin", admin: "Admin", kasir: "Kasir Kantin" };
+const HAK_AKSES_PERAN = {
+  dev: [
+    "Akses penuh seluruh fitur Panel Admin (/admin/)",
+    "Melihat & mengelola semua user (Admin & Kasir Kantin)",
+    "Membuat, mengedit, dan menghapus akun Admin serta mengatur hak aksesnya",
+    "Menambah, mengedit, buka/tutup, & menghapus kantin",
+    "Membuat & mereset akun login kasir kantin",
+    "Melihat rekap pembayaran, unduh Excel/CSV, & catat setoran QRIS",
+    "Kelola meja, cetak QR meja, & buat ulang QR",
+    "Melihat log aktivitas (Audit Log)"
+  ],
+  admin: [
+    "Login di Panel Admin (/admin/)",
+    "Akses terbatas sesuai centang dari Super Admin (lihat/tambah/edit/status kantin, rekap, meja & QR)",
+    "Tidak dapat melihat/mengelola user lain, reset akun kasir, hapus kantin, atau melihat audit log"
+  ],
+  kasir: [
+    "Login di Dashboard Kantin (/kantin/) khusus untuk kantin miliknya sendiri",
+    "Menerima & memproses pesanan masuk secara realtime (terima, proses, siap, selesai, batal)",
+    "Konfirmasi pembayaran tunai (Cash) & cetak nota pesanan",
+    "Kelola daftar menu kantin & status buka/tutup kantinnya",
+    "Mengatur rekening / e-wallet pencairan dana QRIS & melihat/unduh laporan pendapatan"
+  ],
+  customer: [
+    "Akses tanpa login lewat scan QR meja (/customer/)",
+    "Melihat daftar kantin buka, mencari menu, & membandingkan harga",
+    "Memesan dari satu atau banyak kantin sekaligus (dine-in / bungkus + catatan)",
+    "Membayar dengan satu QRIS gabungan atau Cash di kasir",
+    "Memantau status antrian realtime & membatalkan pesanan sebelum diproses kantin"
+  ]
+};
+
+// GET /api/dev/users -> daftar seluruh user di sistem + statistik pelanggan + matriks hak akses
+export async function listAllUsers(req, res) {
+  const [rows] = await pool.query(
+    `SELECT u.id, u.username, u.role, u.izin, u.tenant_id, u.created_at,
+            t.nama_kantin, t.status AS tenant_status
+     FROM users u
+     LEFT JOIN tenants t ON t.id = u.tenant_id
+     ORDER BY FIELD(u.role, 'dev', 'admin', 'kasir'), u.id ASC`
+  );
+  const [[pelanggan]] = await pool.query(
+    `SELECT
+       (SELECT COUNT(*) FROM tables_fc) AS total_meja,
+       (SELECT COUNT(*) FROM orders) AS total_pesanan,
+       (SELECT COUNT(*) FROM orders WHERE DATE(created_at) = CURDATE()) AS pesanan_hari_ini`
+  );
+
+  const users = rows.map((u) => ({
+    id: u.id,
+    username: u.username,
+    role: u.role,
+    role_label: ROLE_LABEL_MAP[u.role] || u.role,
+    tenant_id: u.tenant_id,
+    nama_kantin: u.nama_kantin || null,
+    tenant_status: u.tenant_status || null,
+    created_at: u.created_at,
+    izin: u.role === "dev" ? [...IZIN_VALID] : u.role === "admin" ? parseIzin(u.izin) : []
+  }));
+
+  res.json({
+    users,
+    izin_admin_valid: IZIN_VALID,
+    pelanggan: {
+      total_meja: Number(pelanggan?.total_meja || 0),
+      total_pesanan: Number(pelanggan?.total_pesanan || 0),
+      pesanan_hari_ini: Number(pelanggan?.pesanan_hari_ini || 0)
+    },
+    hak_akses_peran: HAK_AKSES_PERAN
+  });
+}
+
+// POST /api/dev/admins -> buat akun admin baru
+export async function createAdminAccount(req, res) {
+  const username = String(req.body?.username || "").trim();
+  const password = String(req.body?.password || "");
+  const izinList = Array.isArray(req.body?.izin) ? parseIzin(req.body.izin.map(String).join(",")) : [];
+  if (!USER_RE.test(username)) throw new HttpError(400, "Username admin 3-50 karakter (huruf, angka, _ . -)");
+  if (password.length < 6) throw new HttpError(400, "Password admin minimal 6 karakter");
+  try {
+    const [r] = await pool.query(
+      "INSERT INTO users (tenant_id, username, password, role, izin) VALUES (NULL, ?, ?, 'admin', ?)",
+      [username, await bcrypt.hash(password, 10), izinList.join(",")]
+    );
+    res.status(201).json({ id: r.insertId, message: "Akun admin berhasil dibuat" });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") throw new HttpError(409, "Username sudah dipakai");
+    throw err;
+  }
+}
+
+// PATCH /api/dev/admins/:id -> ubah username, password, atau hak akses akun admin
+export async function updateAdminAccount(req, res) {
+  const id = toInt(req.params.id);
+  if (Number.isNaN(id)) throw new HttpError(400, "ID user tidak valid");
+  const [ex] = await pool.query("SELECT id, username FROM users WHERE id = ? AND role = 'admin'", [id]);
+  if (!ex[0]) throw new HttpError(404, "Akun admin tidak ditemukan");
+
+  const username = req.body?.username !== undefined ? String(req.body.username).trim() : ex[0].username;
+  const password = String(req.body?.password || "");
+  const izinList = Array.isArray(req.body?.izin) ? parseIzin(req.body.izin.map(String).join(",")) : null;
+
+  if (!USER_RE.test(username)) throw new HttpError(400, "Username admin 3-50 karakter (huruf, angka, _ . -)");
+  if (password && password.length < 6) throw new HttpError(400, "Password admin minimal 6 karakter");
+
+  try {
+    const sets = [], vals = [];
+    if (username !== ex[0].username) { sets.push("username = ?"); vals.push(username); }
+    if (password) { sets.push("password = ?"); vals.push(await bcrypt.hash(password, 10)); }
+    if (izinList) { sets.push("izin = ?"); vals.push(izinList.join(",")); }
+    if (sets.length) await pool.query(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`, [...vals, id]);
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") throw new HttpError(409, "Username sudah dipakai");
+    throw err;
+  }
+  res.json({ message: "Akun admin diperbarui" });
+}
+
+// DELETE /api/dev/admins/:id -> hapus akun admin
+export async function deleteAdminAccount(req, res) {
+  const id = toInt(req.params.id);
+  if (Number.isNaN(id)) throw new HttpError(400, "ID user tidak valid");
+  if (id === req.userId) throw new HttpError(400, "Tidak dapat menghapus akun sendiri");
+  const [r] = await pool.query("DELETE FROM users WHERE id = ? AND role = 'admin'", [id]);
+  if (r.affectedRows === 0) throw new HttpError(404, "Akun admin tidak ditemukan");
+  res.json({ message: "Akun admin dihapus" });
 }
 
 

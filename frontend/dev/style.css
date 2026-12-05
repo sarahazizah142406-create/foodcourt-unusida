@@ -154,3 +154,25 @@ main { padding: 20px 0 48px; }
   .print-doc tfoot td { font-weight: 800; }
   .print-doc small { display: block; margin-top: 8px; color: #555 !important; }
 }
+
+/* ---------- user & hak akses ---------- */
+.usr-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
+.usr-card { padding: 14px 16px; display: grid; gap: 10px; border-radius: 16px; }
+.usr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.usr-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.usr-id b { font-size: 15px; }
+.usr-meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.usr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.usr-perms { display: flex; gap: 6px; flex-wrap: wrap; }
+.perm-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 8px; font-size: 12px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
+}
+.role-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 760px) { .role-grid { grid-template-columns: repeat(2, 1fr); } }
+.role-card { padding: 16px; display: grid; gap: 10px; border-radius: 16px; align-content: start; }
+.role-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.role-head h3 { font-size: 15.5px; }
+.role-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+.role-list li { line-height: 1.45; }

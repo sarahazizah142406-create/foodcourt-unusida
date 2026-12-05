@@ -41,4 +41,4 @@ export const izin = (nama) => (req, res, next) =>
     : res.status(403).json({ message: "Akun ini tidak punya akses ke fitur tersebut" });
 
 export const hanyaDev = (req, res, next) =>
-  req.role === "dev" ? next() : res.status(403).json({ message: "Khusus admin utama" });
+  req.role === "dev" ? next() : res.status(403).json({ message: "Khusus Super Admin" });

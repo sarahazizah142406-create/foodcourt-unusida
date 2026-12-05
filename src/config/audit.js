@@ -13,6 +13,9 @@ const LABELS = [
   ["POST", /^\/tables\/(\d+)\/qr$/, (m) => `Buat ulang QR meja #${m[1]}`],
   ["DELETE", /^\/tables\/(\d+)$/, (m) => `Hapus meja #${m[1]}`],
   ["PUT", /^\/admin$/, () => "Ubah akun / hak akses admin"],
+  ["POST", /^\/admins$/, () => "Tambah akun admin baru"],
+  ["PATCH", /^\/admins\/(\d+)$/, (m) => `Ubah akun / hak akses admin #${m[1]}`],
+  ["DELETE", /^\/admins\/(\d+)$/, (m) => `Hapus akun admin #${m[1]}`],
   ["PUT", /^\/password$/, () => "Ganti password sendiri"],
   ["POST", /^\/setoran$/, () => "Catat setoran QRIS ke kantin"]
 ];

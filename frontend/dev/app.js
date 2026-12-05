@@ -3,7 +3,9 @@
    ============================================================ */
 const { api, esc, rupiah, icon, toast, safeImg, store, openSheet, confirmDialog, compressImage, $, $$ } = FC;
 
-const state = { token: store.get("fc_dev_token"), username: store.get("fc_dev_user"), role: store.get("fc_dev_role") || "dev", izin: (store.get("fc_dev_izin") || "").split(",").filter(Boolean), tab: "kantin", tenants: [], tables: [], metrics: null };
+const state = { token: store.get("fc_dev_token"), username: store.get("fc_dev_user"), role: store.get("fc_dev_role") || "dev", izin: (store.get("fc_dev_izin") || "").split(",").filter(Boolean), tab: "kantin", tenants: [], tables: [], metrics: null, userFilter: "all", userQuery: "", usersData: null };
+const ROLE_LABEL = { dev: "Super Admin", admin: "Admin", kasir: "Kasir Kantin", customer: "User Normal (Pelanggan)" };
+const displayName = (username, role) => (role === "dev" && username === "admin_dev" ? "Super Admin" : username || "-");
 const $root = document.getElementById("root");
 const call = (path, opt = {}) => api(path, { ...opt, token: state.token });
 
@@ -44,7 +46,7 @@ function renderLogin() {
 // ---------- KERANGKA ----------
 const can = (k) => state.role === "dev" || state.izin.includes(k);
 function tabList() {
-  return [["kantin", "store", "Kantin"], ["rekap", "wallet", "Rekap"], ["meja", "table", "Meja & QR"], ["admin", "key", "Admin"], ["log", "note", "Log"]]
+  return [["kantin", "store", "Kantin"], ["rekap", "wallet", "Rekap"], ["meja", "table", "Meja & QR"], ["admin", "users", "User & Akses"], ["log", "note", "Log"]]
     .filter(([k]) => (k === "admin" || k === "log" ? state.role === "dev" : can(k === "kantin" ? "kantin_lihat" : k)));
 }
 function renderShell() {
@@ -54,7 +56,7 @@ function renderShell() {
   $root.innerHTML = `
     <header class="top"><div class="wrap">
       <div class="row">
-        <div class="who"><div class="logo">${icon("key")}</div><div><h1>${"Panel Admin"}</h1><small>@${esc(state.username)}</small></div></div>
+        <div class="who"><div class="logo">${icon("key")}</div><div><h1>Panel Admin</h1><small>${state.role === "dev" ? "Super Admin" : `Admin · @${esc(state.username)}`}</small></div></div>
         <button class="btn ghost icon" id="pw" aria-label="Ganti password" title="Ganti password">${icon("key")}</button>
         <button class="btn ghost icon" id="out" aria-label="Keluar">${icon("logout")}</button>
       </div>
@@ -76,7 +78,7 @@ function renderShell() {
 }
 const content = () => $("#content");
 function drawTab() {
-  if (!tabList().length) { content().innerHTML = `<div class="state"><h3>Belum ada akses</h3><p>Hubungi admin utama untuk mengaktifkan hak akses akun ini.</p></div>`; return; }
+  if (!tabList().length) { content().innerHTML = `<div class="state"><h3>Belum ada akses</h3><p>Hubungi Super Admin untuk mengaktifkan hak akses akun ini.</p></div>`; return; }
   $$("#tabs .tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.tab));
   if (state.tab === "kantin") viewKantin(); else if (state.tab === "rekap") viewRekap(); else if (state.tab === "admin") viewAdmin(); else if (state.tab === "log") viewLog(); else viewMeja();
 }
@@ -179,7 +181,7 @@ function tenantModal(t = null) {
       <div class="field" style="margin:8px 0 0"><label for="an" style="font-size:12px">Atas Nama (Pemilik)</label><input class="input" id="an" placeholder="Siti Fatimah" value="${esc(t?.atas_nama || "")}"></div>
     </div>
     <div class="field" id="foto"></div>
-    ${t ? "" : state.role !== "dev" ? `<p class="hint" style="margin:0 0 6px">Akun kasir untuk kantin ini dibuat oleh admin utama.</p>` : `
+    ${t ? "" : state.role !== "dev" ? `<p class="hint" style="margin:0 0 6px">Akun kasir untuk kantin ini dibuat oleh Super Admin.</p>` : `
       <div class="field"><label for="un">Username kasir</label><input class="input" id="un" autocapitalize="none" placeholder="kasir_ani"></div>
       <div class="field"><label for="pw">Password kasir</label><input class="input" id="pw" type="text" placeholder="Minimal 6 karakter"></div>
       <p class="hint" style="margin:0 0 6px">Pembayaran QRIS memakai satu akun food court, jadi tidak perlu mengunggah QRIS per kantin.</p>`}
@@ -222,7 +224,7 @@ function kasirModal(t) {
     const b = ev.currentTarget; b.disabled = true;
     try {
       await call(`/api/dev/tenants/${t.id}/kasir`, { method: "PATCH", body: { username: $("#un", s.el).value.trim(), password: $("#pw", s.el).value } });
-      s.close(); toast("Akun kasir diperbarui", "success"); viewKantin();
+      s.close(); toast("Akun kasir diperbarui", "success"); drawTab();
     } catch (ex) { if (ex.status === 401) return fail(ex); err.textContent = ex.message; err.hidden = false; b.disabled = false; }
   });
 }
@@ -750,41 +752,246 @@ async function render() {
 }
 render();
 
-// ---------- AKUN ADMIN FOOD COURT + HAK AKSES ----------
+// ---------- MANAJEMEN SELURUH USER & HAK AKSES ----------
 const IZIN_LABEL = {
   kantin_lihat: "Lihat daftar kantin", kantin_tambah: "Tambah kantin baru", kantin_edit: "Edit nama & foto kantin",
   kantin_status: "Buka / tutup kantin", rekap: "Lihat rekap pembayaran", meja: "Kelola meja & QR"
 };
-async function viewAdmin() {
-  loading();
-  let d;
-  try { d = await call("/api/dev/admin"); } catch (e) { return fail(e); }
-  content().innerHTML = `
-    <div class="section-title" style="margin-top:0"><h2>Akun admin food court</h2></div>
-    <div class="card" style="padding:16px">
-      <p style="margin:0 0 12px">Admin login di halaman yang sama dengan panel ini dan hanya melihat fitur yang dicentang. ${d.username ? "Perubahan hak akses langsung berlaku." : "Belum ada akun admin."}</p>
-      <div class="field"><label for="adU">Username</label><input class="input" id="adU" value="${esc(d.username || "")}" autocapitalize="none"></div>
-      <div class="field"><label for="adP">Password ${d.username ? "baru (kosongkan jika tidak diganti)" : "(min. 6 karakter)"}</label><input class="input" id="adP" type="password" autocomplete="new-password"></div>
-      <div class="label" style="margin:12px 0 6px">Hak akses</div>
-      ${d.semua.map((k) => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0"><input type="checkbox" data-izin="${k}" ${d.izin.includes(k) ? "checked" : ""}> ${esc(IZIN_LABEL[k] || k)}</label>`).join("")}
-      <p class="hint" style="margin:10px 0 0">Selalu khusus admin utama (tidak bisa diberikan): reset akun kasir, hapus kantin, dan kelola akun admin. Dengan begitu admin tidak bisa masuk ke akun kantin mana pun.</p>
-      <button class="btn block" id="adGo" style="margin-top:12px">${d.username ? "Simpan" : "Buat akun admin"}</button>
-    </div>`;
-  const boxes = Array.from($$("[data-izin]"));
+const SUPER_ADMIN_PERMS = [
+  "Akses Penuh Seluruh Sistem", "Kelola Kantin & Akun Kasir", "Kelola User & Hak Akses",
+  "Rekap & Setoran QRIS", "Meja & QR", "Log Aktivitas"
+];
+const KASIR_PERMS = [
+  "Pesanan Masuk Realtime", "Konfirmasi Bayar Cash", "Cetak Nota",
+  "Kelola Menu Kantin", "Buka / Tutup Kantin", "Rekening Pencairan QRIS", "Laporan Pendapatan"
+];
+const CUSTOMER_PERMS = [
+  "Scan QR Meja (Tanpa Login)", "Lihat Kantin & Menu", "Pesan Multi-Kantin",
+  "Bayar QRIS / Cash", "Lacak Pesanan Realtime", "Batalkan Sebelum Diproses"
+];
+
+function adminUserModal(u = null, semuaIzin = Object.keys(IZIN_LABEL)) {
+  const isEdit = Boolean(u);
+  const currentIzin = u?.izin || [];
+  const s = openSheet(`
+    <div class="sheet-head"><div><h3>${isEdit ? `Edit Admin @${esc(u.username)}` : "Tambah Akun Admin"}</h3>
+      <p>Admin login di halaman Panel Admin (/admin/ atau /dev/) dan hanya bisa mengakses fitur yang dicentang.</p></div>
+      <button class="btn ghost icon sm" data-close aria-label="Tutup">${icon("x")}</button></div>
+    <div class="field"><label for="adU">Username</label><input class="input" id="adU" value="${esc(u?.username || "")}" autocapitalize="none" placeholder="admin_baru"></div>
+    <div class="field"><label for="adP">Password ${isEdit ? "baru (kosongkan jika tidak diganti)" : "(min. 6 karakter)"}</label><input class="input" id="adP" type="password" autocomplete="new-password" placeholder="${isEdit ? "Kosongkan jika tetap" : "Minimal 6 karakter"}"></div>
+    <div class="label" style="margin:12px 0 6px">Hak akses</div>
+    ${semuaIzin.map((k) => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer"><input type="checkbox" data-izin="${k}" ${currentIzin.includes(k) ? "checked" : ""}> ${esc(IZIN_LABEL[k] || k)}</label>`).join("")}
+    <p class="hint" style="margin:10px 0 0">Fitur khusus Super Admin (kelola user & admin, reset akun kasir, hapus kantin, audit log) tetap terkunci.</p>
+    <div class="form-error" id="adErr" hidden></div>
+    <div class="sheet-actions"><button class="btn ghost" data-close>Batal</button><button class="btn" id="adSave">${isEdit ? "Simpan Perubahan" : "Buat Akun Admin"}</button></div>`);
+
+  const boxes = Array.from($$("[data-izin]", s.el));
   const lihat = boxes.find((b) => b.dataset.izin === "kantin_lihat");
   boxes.forEach((b) => b.addEventListener("change", () => {
     const k = b.dataset.izin;
-    if (k.startsWith("kantin_") && k !== "kantin_lihat" && b.checked) lihat.checked = true;   // butuh daftar kantin
+    if (k.startsWith("kantin_") && k !== "kantin_lihat" && b.checked && lihat) lihat.checked = true;
     if (b === lihat && !b.checked) boxes.forEach((x) => { if (x.dataset.izin.startsWith("kantin_")) x.checked = false; });
   }));
-  $("#adGo").addEventListener("click", async () => {
+
+  $("#adSave", s.el).addEventListener("click", async (ev) => {
+    const err = $("#adErr", s.el); err.hidden = true;
+    const username = $("#adU", s.el).value.trim();
+    const password = $("#adP", s.el).value;
     const izin = boxes.filter((b) => b.checked).map((b) => b.dataset.izin);
+    if (!username) { err.textContent = "Username wajib diisi."; err.hidden = false; return; }
+    if (!isEdit && password.length < 6) { err.textContent = "Password minimal 6 karakter."; err.hidden = false; return; }
+    const b = ev.currentTarget; b.disabled = true; b.textContent = "Menyimpan...";
     try {
-      await call("/api/dev/admin", { method: "PUT", body: { username: $("#adU").value.trim(), password: $("#adP").value, izin } });
-      toast("Akun admin disimpan"); viewAdmin();
-    } catch (e) { fail(e, "Gagal menyimpan"); }
+      if (isEdit) {
+        await call(`/api/dev/admins/${u.id}`, { method: "PATCH", body: { username, password, izin } });
+        toast("Akun admin diperbarui", "success");
+      } else {
+        await call("/api/dev/admins", { method: "POST", body: { username, password, izin } });
+        toast("Akun admin ditambahkan", "success");
+      }
+      s.close();
+      viewAdmin();
+    } catch (ex) {
+      if (ex.status === 401) return fail(ex);
+      err.textContent = ex.message; err.hidden = false;
+      b.disabled = false; b.textContent = isEdit ? "Simpan Perubahan" : "Buat Akun Admin";
+    }
   });
 }
+
+function drawUsersList() {
+  const el = $("#usrList");
+  const d = state.usersData;
+  if (!el || !d) return;
+  const f = state.userFilter || "all";
+  const q = String(state.userQuery || "").trim().toLowerCase();
+
+  const matchUsers = d.users.filter((u) => {
+    if (f !== "all" && u.role !== f) return false;
+    if (!q) return true;
+    const hay = `${u.username} ${u.role_label || ""} ${u.nama_kantin || ""} ${displayName(u.username, u.role)}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const showCustomer = (f === "all" || f === "customer") && (!q || "user normal pelanggan customer meja qr".includes(q));
+
+  const cards = matchUsers.map((u) => {
+    const tgl = u.created_at ? new Date(u.created_at).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+    if (u.role === "dev") {
+      return `
+        <article class="card usr-card">
+          <div class="usr-top">
+            <div>
+              <div class="usr-id"><b>${esc(displayName(u.username, u.role))}</b><span class="badge amber">Super Admin</span></div>
+              <div class="usr-meta">Login: <code>admin</code> / <code>${esc(u.username)}</code> &middot; Dibuat ${esc(tgl)}</div>
+            </div>
+            <div class="usr-actions">
+              <button class="btn ghost sm" data-usr-pw>${icon("key", "sm")}Ganti Password</button>
+            </div>
+          </div>
+          <div class="usr-perms">${SUPER_ADMIN_PERMS.map((p) => `<span class="perm-tag">${esc(p)}</span>`).join("")}</div>
+        </article>`;
+    }
+    if (u.role === "admin") {
+      const perms = u.izin.length
+        ? u.izin.map((k) => `<span class="perm-tag">${esc(IZIN_LABEL[k] || k)}</span>`).join("")
+        : `<span class="badge">Belum ada hak akses aktif</span>`;
+      return `
+        <article class="card usr-card">
+          <div class="usr-top">
+            <div>
+              <div class="usr-id"><b>@${esc(u.username)}</b><span class="badge blue">Admin</span></div>
+              <div class="usr-meta">Panel Admin (/admin/) &middot; Dibuat ${esc(tgl)}</div>
+            </div>
+            <div class="usr-actions">
+              <button class="btn ghost sm" data-adm-edit="${u.id}">${icon("pencil", "sm")}Edit &amp; Akses</button>
+              <button class="btn danger-soft sm" data-adm-del="${u.id}">${icon("trash", "sm")}Hapus</button>
+            </div>
+          </div>
+          <div class="usr-perms">${perms}</div>
+        </article>`;
+    }
+    const open = u.tenant_status === "buka";
+    return `
+      <article class="card usr-card">
+        <div class="usr-top">
+          <div>
+            <div class="usr-id">
+              <b>@${esc(u.username)}</b>
+              <span class="badge green">Kasir Kantin</span>
+              ${u.nama_kantin ? `<span class="badge ${open ? "green" : ""}">${open ? "Buka" : "Tutup"}</span>` : ""}
+            </div>
+            <div class="usr-meta">${u.nama_kantin ? `Kantin: <b>${esc(u.nama_kantin)}</b>` : "Belum terhubung ke kantin"} &middot; Dashboard (/kantin/) &middot; Dibuat ${esc(tgl)}</div>
+          </div>
+          ${u.tenant_id ? `<div class="usr-actions"><button class="btn ghost sm" data-usr-kasir="${u.id}">${icon("key", "sm")}Edit / Reset Akun</button></div>` : ""}
+        </div>
+        <div class="usr-perms">${KASIR_PERMS.map((p) => `<span class="perm-tag">${esc(p)}</span>`).join("")}</div>
+      </article>`;
+  });
+
+  if (showCustomer) {
+    const p = d.pelanggan || {};
+    cards.push(`
+      <article class="card usr-card">
+        <div class="usr-top">
+          <div>
+            <div class="usr-id"><b>Pelanggan Food Court</b><span class="badge">User Normal · Tanpa Login</span></div>
+            <div class="usr-meta">Akses via scan QR meja (/customer/) &middot; ${p.total_meja || 0} meja aktif &middot; ${p.total_pesanan || 0} total pesanan (${p.pesanan_hari_ini || 0} hari ini)</div>
+          </div>
+        </div>
+        <div class="usr-perms">${CUSTOMER_PERMS.map((x) => `<span class="perm-tag">${esc(x)}</span>`).join("")}</div>
+      </article>`);
+  }
+
+  el.innerHTML = cards.length
+    ? cards.join("")
+    : `<div class="state">${icon("users")}<h3>User tidak ditemukan</h3><p>Coba ubah filter atau kata kunci pencarian.</p></div>`;
+}
+
+async function viewAdmin() {
+  loading();
+  let d;
+  try { d = await call("/api/dev/users"); }
+  catch (e) { fail(e); return (content().innerHTML = `<div class="state error">${icon("alert")}<h3>Gagal memuat data user</h3><p>${esc(e.message)}</p></div>`); }
+  state.usersData = d;
+
+  const cnt = (role) => d.users.filter((u) => u.role === role).length;
+  const p = d.pelanggan || {};
+  const filters = [
+    ["all", `Semua (${d.users.length + 1})`],
+    ["dev", `Super Admin (${cnt("dev")})`],
+    ["admin", `Admin (${cnt("admin")})`],
+    ["kasir", `Kasir Kantin (${cnt("kasir")})`],
+    ["customer", "User Normal (QR)"]
+  ];
+  const roleCards = [
+    { key: "dev", title: "Super Admin", badge: "amber", path: "/admin/ (atau /dev/)", items: d.hak_akses_peran?.dev || [] },
+    { key: "admin", title: "Admin", badge: "blue", path: "/admin/ (atau /dev/)", items: d.hak_akses_peran?.admin || [] },
+    { key: "kasir", title: "Kasir Kantin", badge: "green", path: "/kantin/", items: d.hak_akses_peran?.kasir || [] },
+    { key: "customer", title: "User Normal / Pelanggan", badge: "", path: "/customer/ (Tanpa Login)", items: d.hak_akses_peran?.customer || [] }
+  ];
+
+  content().innerHTML = `
+    <div class="stats">
+      <div class="card stat"><div class="k">Super Admin</div><div class="v">${cnt("dev")}</div></div>
+      <div class="card stat"><div class="k">Admin</div><div class="v">${cnt("admin")}</div></div>
+      <div class="card stat"><div class="k">Kasir Kantin</div><div class="v">${cnt("kasir")}</div></div>
+      <div class="card stat"><div class="k">Pelanggan (QR Meja)</div><div class="v">${p.total_meja || 0} meja</div></div>
+    </div>
+    <div class="section-title"><h2>Seluruh User &amp; Hak Akses</h2><button class="btn" id="addAdm">${icon("plus", "sm")}Tambah Admin</button></div>
+    <div class="chips" id="usrChips" style="margin-bottom:10px">
+      ${filters.map(([k, l]) => `<button class="chip ${(state.userFilter || "all") === k ? "active" : ""}" data-uf="${k}">${esc(l)}</button>`).join("")}
+    </div>
+    <div class="toolbar" style="margin-bottom:12px">
+      <div class="search">${icon("search")}<input class="input" id="uq" placeholder="Cari username, peran, atau nama kantin..." value="${esc(state.userQuery || "")}"></div>
+    </div>
+    <div class="usr-grid" id="usrList"></div>
+    <div class="section-title"><h2>Matriks Hak Akses Setiap Peran</h2></div>
+    <div class="role-grid">
+      ${roleCards.map((rc) => `
+        <div class="card role-card">
+          <div class="role-head"><h3>${esc(rc.title)}</h3><span class="badge ${rc.badge}">${esc(rc.path)}</span></div>
+          <ul class="role-list">${rc.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>
+        </div>`).join("")}
+    </div>`;
+
+  $("#addAdm").addEventListener("click", () => adminUserModal(null, d.izin_admin_valid));
+  $("#usrChips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-uf]"); if (!b) return;
+    state.userFilter = b.dataset.uf;
+    $$("#usrChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.uf === state.userFilter));
+    drawUsersList();
+  });
+  $("#uq").addEventListener("input", (e) => { state.userQuery = e.target.value; drawUsersList(); });
+  drawUsersList();
+}
+
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-usr-pw]")) { passwordModal(); return; }
+  const ed = e.target.closest("[data-adm-edit]");
+  if (ed) {
+    const u = state.usersData?.users.find((x) => x.id === Number(ed.dataset.admEdit));
+    if (u) adminUserModal(u, state.usersData?.izin_admin_valid);
+    return;
+  }
+  const del = e.target.closest("[data-adm-del]");
+  if (del) {
+    const u = state.usersData?.users.find((x) => x.id === Number(del.dataset.admDel));
+    if (!u) return;
+    if (!(await confirmDialog({ title: `Hapus admin @${u.username}?`, message: "Akun admin ini tidak akan bisa login lagi ke Panel Admin.", okText: "Ya, hapus", danger: true }))) return;
+    try {
+      await call(`/api/dev/admins/${u.id}`, { method: "DELETE" });
+      toast("Akun admin dihapus", "success");
+      viewAdmin();
+    } catch (err) { fail(err, "Gagal menghapus akun admin"); }
+    return;
+  }
+  const ks = e.target.closest("[data-usr-kasir]");
+  if (ks) {
+    const u = state.usersData?.users.find((x) => x.id === Number(ks.dataset.usrKasir));
+    if (u && u.tenant_id) kasirModal({ id: u.tenant_id, nama_kantin: u.nama_kantin || "Kantin", kasir_username: u.username });
+  }
+});
 
 
 // ====================== TAMBAHAN ======================
@@ -934,6 +1141,6 @@ async function viewLog() {
     <div class="section-title" style="margin-top:0"><h2>Log aktivitas</h2><span class="hint">150 aksi terakhir</span></div>
     <div class="card rk-card"><div class="rk-scroll"><table class="rk-table">
       <thead><tr><th>Waktu</th><th>Akun</th><th>Aktivitas</th></tr></thead>
-      <tbody>${rows.length ? rows.map((r) => `<tr style="cursor:default"><td>${new Date(r.created_at).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td>${esc(r.username || "-")}<small>${esc(r.role || "")}</small></td><td>${esc(r.aksi)}</td></tr>`).join("") : `<tr><td colspan="3" class="state">Belum ada aktivitas tercatat.</td></tr>`}</tbody>
+      <tbody>${rows.length ? rows.map((r) => `<tr style="cursor:default"><td>${new Date(r.created_at).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td>${esc(displayName(r.username, r.role))}<small>${esc(ROLE_LABEL[r.role] || r.role || "")}</small></td><td>${esc(r.aksi)}</td></tr>`).join("") : `<tr><td colspan="3" class="state">Belum ada aktivitas tercatat.</td></tr>`}</tbody>
     </table></div></div>`;
 }
