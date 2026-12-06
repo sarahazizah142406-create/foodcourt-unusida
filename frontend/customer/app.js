@@ -1,7 +1,7 @@
 /* ============================================================
    Customer — scan QR meja → pilih kantin → pesan → bayar → lacak
    ============================================================ */
-const { api, esc, rupiah, jam, icon, toast, safeImg, store, confirmDialog, $, $$ } = FC;
+const { api, esc, rupiah, jam, icon, toast, safeImg, store, openSheet, confirmDialog, $, $$ } = FC;
 
 const ORDER_TTL = 12 * 3600 * 1000; // riwayat pesanan di perangkat disimpan 12 jam
 const STEPS = ["diterima", "diproses", "siap", "diambil"];
@@ -784,6 +784,7 @@ function orderCardBatal(o) {
     </article>`;
 }
 
+let activeTicketSheet = null;
 function showTicketModal(orderTenantId, fallback = null) {
   const o = state.orders.find((x) => x.order_tenant_id === orderTenantId);
   const namaKantin = o?.nama_kantin || fallback?.nama_kantin || "Kantin";
@@ -800,7 +801,8 @@ function showTicketModal(orderTenantId, fallback = null) {
       `).join("")
     : `<div style="font-size:13px;color:var(--muted)">Antrian #${esc(noAntrian)} &middot; Meja ${esc(noMeja)}</div>`;
 
-  openSheet(`
+  activeTicketSheet?.close();
+  activeTicketSheet = openSheet(`
     <div class="ticket-sheet" style="text-align:center;padding:8px 4px 6px">
       <div style="margin-bottom:12px">
         <span class="badge ${isSiap ? "green" : "amber"}" style="font-size:13px;padding:4px 12px">${isSiap ? "Pesanan Siap Diambil!" : (STEP_LABEL[o?.status_order] || "Sedang Dimasak")}</span>
