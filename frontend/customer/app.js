@@ -803,12 +803,12 @@ function showTicketModal(orderTenantId, fallback = null) {
         <p style="color:var(--muted);font-size:13px;margin:0">${icon("table", "sm")} Meja <b>${esc(noMeja)}</b>${o?.tipe_makan ? ` &middot; ${o.tipe_makan === "takeaway" ? "Bungkus" : "Makan di tempat"}` : ""}</p>
       </div>
       <div style="background:var(--surface-2);border:2px dashed var(--accent);border-radius:18px;padding:16px 12px;margin:14px 0">
-        <span style="font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted)">NOMOR ANTRIAN</span>
-        <div style="font-size:52px;font-weight:900;line-height:1.1;color:var(--brand-ink);letter-spacing:.02em;margin:6px 0">#${esc(noAntrian)}</div>
+        <span style="font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--muted)">NOMOR ANTRIAN</span>
+        <div style="font-size:52px;font-weight:700;line-height:1.1;color:var(--brand-ink);letter-spacing:.02em;margin:6px 0">#${esc(noAntrian)}</div>
         <span class="badge ${isLunas ? "green" : "amber"}">${isLunas ? "Sudah Lunas" : "Belum Bayar (Tunai)"}</span>
       </div>
       <div style="text-align:left;background:var(--surface);border-radius:14px;padding:12px 14px;border:1px solid var(--line);margin:12px 0">
-        <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">Pesanan:</div>
+        <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px">Pesanan:</div>
         ${itemsHtml}
         ${o?.catatan ? `<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border-left:3px solid var(--accent);font-size:13px;color:var(--text)"><b>Catatan:</b> ${esc(o.catatan)}</div>` : ""}
       </div>
@@ -837,7 +837,7 @@ function orderCard(o, showCash) {
       ${o.status_order === "siap" ? `<div class="ready-banner">${icon("bell")}Pesananmu sudah siap! Ambil di ${esc(o.nama_kantin)}.</div>` : ""}
       ${o.status_order === "diambil" ? `<div class="ready-banner" style="background:var(--brand-soft);color:var(--brand-ink)">${icon("check")}Selesai. Selamat menikmati!</div>` : ""}
       <div class="items-sum">${items}${o.catatan ? `<div class="note">Catatan: ${esc(o.catatan)}</div>` : ""}
-        <div style="color:var(--text);font-weight:700;margin-top:4px"><span>Subtotal</span><span>${rupiah(o.subtotal)}</span></div></div>
+        <div style="color:var(--text);font-weight:600;margin-top:4px"><span>Subtotal</span><span>${rupiah(o.subtotal)}</span></div></div>
       <button class="btn ghost sm block" data-ticket="${o.order_tenant_id}" style="margin-top:10px">${icon("receipt", "sm")}Tunjukkan Tiket Antrian</button>
       ${showCash ? cashBox(o) : ""}
     </article>`;

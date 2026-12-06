@@ -97,9 +97,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3, h4, p { margin: 0; }
-h1, h2 { font-family: var(--font-display); font-weight: 700; font-style: normal; line-height: 1.25; letter-spacing: -.015em; }
-h3 { font-family: var(--font); font-weight: 700; font-style: normal; line-height: 1.32; letter-spacing: -.01em; }
-h4 { font-family: var(--font); font-weight: 600; font-style: normal; line-height: 1.32; letter-spacing: -.005em; }
+h1, h2 { font-family: var(--font-display); font-weight: 600; font-style: normal; line-height: 1.25; letter-spacing: -.015em; }
+h3 { font-family: var(--font); font-weight: 600; font-style: normal; line-height: 1.32; letter-spacing: -.01em; }
+h4 { font-family: var(--font); font-weight: 500; font-style: normal; line-height: 1.32; letter-spacing: -.005em; }
+b, strong { font-weight: 600; }
 code { font-family: var(--font-mono); font-size: .9em; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -116,7 +117,7 @@ a { color: var(--brand-ink); }
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 42px; padding: 0 16px;
   border: 1px solid transparent; border-radius: var(--radius-sm);
-  background: var(--brand); color: #fff; font-weight: 600; font-size: 13.5px;
+  background: var(--brand); color: #fff; font-weight: 500; font-size: 13.5px;
   transition: background .15s, transform .08s, opacity .15s;
   text-decoration: none; white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
@@ -140,7 +141,7 @@ a { color: var(--brand-ink); }
 
 /* ---------- Form ---------- */
 .field { display: grid; gap: 5px; margin-bottom: 12px; }
-.field > label, .label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.field > label, .label { font-size: 12px; font-weight: 500; color: var(--muted); }
 .input, .select, .textarea {
   width: 100%; min-height: 42px; padding: 9px 12px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
@@ -153,7 +154,7 @@ a { color: var(--brand-ink); }
 .hint { font-size: 12px; color: var(--muted); }
 .input-group { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .input-group:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-.input-group > span { padding-left: 12px; color: var(--muted); font-weight: 600; }
+.input-group > span { padding-left: 12px; color: var(--muted); font-weight: 500; }
 .input-group .input { border: 0; box-shadow: none; background: transparent; }
 .search { position: relative; }
 .search .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -163,7 +164,7 @@ a { color: var(--brand-ink); }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
 .badge {
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.5;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 1.5;
   background: var(--fill-soft); color: var(--muted);
 }
 .badge.green { background: var(--brand-soft); color: var(--brand-ink); }
@@ -234,17 +235,17 @@ a { color: var(--brand-ink); }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border: 0; background: transparent;
-  color: var(--muted); font-weight: 600; font-size: 13px; border-radius: 9px; white-space: nowrap; position: relative;
+  color: var(--muted); font-weight: 500; font-size: 13px; border-radius: 9px; white-space: nowrap; position: relative;
 }
 .tab:hover  { background: var(--hover); }
-.tab.active { background: var(--brand-soft); color: var(--brand-ink); }
+.tab.active { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
 .tab .count { background: var(--danger); color: #fff; border-radius: 999px; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; }
 
 /* ---------- Chip filter ---------- */
 .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { border: 1px solid var(--line); background: var(--surface); padding: 5.5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
-.chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.chip { border: 1px solid var(--line); background: var(--surface); padding: 5.5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.chip.active { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 
 /* ---------- Login ---------- */
 .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 20% 0%, var(--brand-soft) 0, transparent 50%), var(--bg); }
@@ -281,7 +282,7 @@ a { color: var(--brand-ink); }
   padding: 8px 6px; border-radius: 12px;
   background: var(--surface-2); border: 1px solid var(--line);
 }
-.mini-stats b    { display: block; font-size: 17px; font-weight: 700; color: var(--brand-ink); }
+.mini-stats b    { display: block; font-size: 17px; font-weight: 600; color: var(--brand-ink); }
 .mini-stats span { font-size: 11px; color: var(--muted); }
 
 /* ---------- Tabbar: bawah di HP, atas di desktop ---------- */
@@ -295,11 +296,11 @@ a { color: var(--brand-ink); }
 .tabbar .tab, .tabbar a {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; padding: 7px 4px; border: 0; border-radius: 15px;
-  background: transparent; color: var(--muted); font-size: 11px; font-weight: 600;
+  background: transparent; color: var(--muted); font-size: 11px; font-weight: 500;
   text-decoration: none; position: relative; transition: background .13s, color .13s;
   -webkit-tap-highlight-color: transparent;
 }
-.tabbar .tab.active, .tabbar a.active { background: var(--brand-soft); color: var(--brand-ink); }
+.tabbar .tab.active, .tabbar a.active { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
 .tabbar .tab.active .ico, .tabbar a.active .ico { stroke-width: 2.3; }
 .tabbar .count {
   position: absolute; top: 2px; left: calc(50% + 6px); right: auto;

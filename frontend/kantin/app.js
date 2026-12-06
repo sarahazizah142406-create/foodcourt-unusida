@@ -333,7 +333,7 @@ function orderCard(o) {
       <span class="badge s-${o.status_order}">${STEP_LABEL[o.status_order]}</span>
     </div>
     <div class="o-items">${items}</div>
-    <div class="o-note" style="font-weight:700">${icon(o.tipe_makan === "takeaway" ? "bag" : "utensils", "sm")}<span>${o.tipe_makan === "takeaway" ? "BUNGKUS" : "Makan di tempat"}</span></div>
+    <div class="o-note" style="font-weight:600">${icon(o.tipe_makan === "takeaway" ? "bag" : "utensils", "sm")}<span>${o.tipe_makan === "takeaway" ? "BUNGKUS" : "Makan di tempat"}</span></div>
     ${o.catatan ? (() => {
       const isSpicy = /(?:pedas|level|lv|cabe|cabai|mercon|sambal|seblak|geprek)/i.test(o.catatan);
       return `<div class="o-note ${isSpicy ? "spicy" : ""}">${icon(isSpicy ? "flame" : "note", "sm")}<span><b>Catatan:</b> ${esc(o.catatan)}</span></div>`;
