@@ -208,6 +208,43 @@ async function ensureExtraTables() {
   )`, "tabel app_settings siap");
 }
 
+async function ensureQueueCounterPK() {
+  await run(`CREATE TABLE IF NOT EXISTS queue_counters (
+    tenant_id INT NOT NULL,
+    tanggal DATE NOT NULL,
+    last_no INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (tenant_id, tanggal)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`, "tabel queue_counters siap");
+
+  const [pkRows] = await pool.query(
+    `SELECT 1 FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'queue_counters' AND INDEX_NAME = 'PRIMARY' LIMIT 1`
+  );
+  if (pkRows[0]) return;
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [dedupRows] = await conn.query(
+      "SELECT tenant_id, tanggal, MAX(last_no) AS last_no FROM queue_counters GROUP BY tenant_id, tanggal"
+    );
+    await conn.query("DELETE FROM queue_counters");
+    if (dedupRows.length > 0) {
+      await conn.query(
+        "INSERT INTO queue_counters (tenant_id, tanggal, last_no) VALUES ?",
+        [dedupRows.map((r) => [r.tenant_id, r.tanggal, r.last_no])]
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+  await run("ALTER TABLE queue_counters ADD PRIMARY KEY (tenant_id, tanggal)", "queue_counters PRIMARY KEY (tenant_id, tanggal) dipastikan");
+}
+
 export async function migrate() {
   const [[{ table_count }]] = await pool.query(
     "SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema = DATABASE()"
@@ -226,8 +263,10 @@ export async function migrate() {
 
   await upgradeLegacy();
   await ensureExtraTables();
+  await ensureQueueCounterPK();
   await ensureIndex("orders", "idx_orders_created", "created_at");
   await ensureIndex("order_tenants", "idx_ot_status_created", "status_bayar, created_at");
+  await ensureIndex("order_tenants", "idx_ot_tenant_created", "tenant_id, created_at");
   await seedIfFresh();
   await hashPlainPasswords();
   console.log("✅ Skema database siap");

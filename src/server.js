@@ -80,8 +80,16 @@ app.get("/admin", (req, res, next) => {
   if (!req.originalUrl.split("?")[0].endsWith("/")) return res.redirect(301, "/admin/");
   next();
 });
-app.use("/admin", express.static(path.join(FRONTEND_DIR, "dev"), { extensions: ["html"] }));
-app.use(express.static(FRONTEND_DIR, { extensions: ["html"] }));
+const staticOpts = {
+  extensions: ["html"],
+  setHeaders(res, filePath) {
+    if (/\.(html|css|js)$/i.test(filePath)) {
+      res.setHeader("Cache-Control", "no-cache");
+    }
+  }
+};
+app.use("/admin", express.static(path.join(FRONTEND_DIR, "dev"), staticOpts));
+app.use(express.static(FRONTEND_DIR, staticOpts));
 
 // Error handler terpusat
 // eslint-disable-next-line no-unused-vars

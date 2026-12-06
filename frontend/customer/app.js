@@ -584,7 +584,9 @@ document.addEventListener("input", (e) => {
   }
 });
 
+let placingOrder = false;
 async function placeOrder(btn) {
+  if (placingOrder) return;
   const ids = Object.keys(state.cart);
   if (!ids.length) return;
   const closed = ids.map((id) => state.tenants.find((t) => t.id === Number(id))).filter((t) => t && t.status !== "buka");
@@ -597,6 +599,7 @@ async function placeOrder(btn) {
     toast("Metode pembayaran sedang tidak tersedia", "error");
     return;
   }
+  placingOrder = true;
   btn.disabled = true;
   FC.notify.ask(); // klik ini adalah sentuhan pengguna, jadi izin notifikasi boleh diminta sekarang
   const label = btn.textContent;
@@ -629,6 +632,8 @@ async function placeOrder(btn) {
     btn.disabled = false;
     btn.textContent = label;
     if (e.status === 409 || e.status === 404) { try { await fetchTenants(); } catch { /* abaikan */ } viewCart(); }
+  } finally {
+    placingOrder = false;
   }
 }
 

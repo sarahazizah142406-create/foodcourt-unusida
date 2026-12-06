@@ -21,6 +21,7 @@ function fail(e, fallback) {
 
 // ---------- LOGIN ----------
 function renderLogin() {
+  document.body.classList.remove("has-tabbar");
   $root.innerHTML = `
     <div class="login-wrap"><form class="login-box" id="f">
       <div class="logo" style="background:#25302A">${icon("key")}</div>
@@ -634,8 +635,8 @@ function qrDataUrl(text, cell = 10) {
   return q.createDataURL(cell, cell * 2);
 }
 function customerUrl(code) {
-  // URL halaman customer: disesuaikan dengan alamat tempat panel ini dibuka
-  return `${location.origin}/customer/?qr=${encodeURIComponent(code)}`;
+  // URL halaman customer: pakai link pendek /m/:code agar QR lebih rapi & cepat dipindai
+  return `${location.origin}/m/${encodeURIComponent(code)}`;
 }
 
 async function viewMeja() {
@@ -644,7 +645,7 @@ async function viewMeja() {
   content().innerHTML = `
     <div class="section-title" style="margin-top:0"><h2>Meja & QR code <span class="badge">${state.tables.length}</span></h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="print">${icon("printer", "sm")}Cetak semua</button><button class="btn ghost" id="printSel" disabled>${icon("printer", "sm")}<span id="selN">Cetak terpilih</span></button><button class="btn" id="addT">${icon("plus", "sm")}Tambah meja</button></div></div>
-    <div class="link-box">${icon("qr", "sm")}<span>QR mengarah ke <b>${esc(location.origin)}/customer/?qr=…</b>. Kalau halaman customer di-hosting di domain lain, buka panel ini dari domain tersebut sebelum mencetak QR.</span></div>
+    <div class="link-box">${icon("qr", "sm")}<span>QR mengarah ke link pendek <b>${esc(location.origin)}/m/…</b> (QR lama <code>/customer/?qr=…</code> tetap aktif). Buka panel ini dari domain final sebelum mencetak QR.</span></div>
     <div class="meja-grid" id="mg" style="margin-top:14px"></div>`;
   $("#addT").addEventListener("click", tableModal);
   selMeja = new Set();

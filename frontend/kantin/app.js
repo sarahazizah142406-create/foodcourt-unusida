@@ -72,6 +72,7 @@ const canK = (k) => !Array.isArray(state.me?.izin) || state.me.izin.includes(k);
 
 // ---------- LOGIN ----------
 function renderLogin() {
+  document.body.classList.remove("has-tabbar");
   $root.innerHTML = `
     <div class="login-wrap"><form class="login-box" id="f" autocomplete="on">
       <div class="logo">${icon("store")}</div>

@@ -9,9 +9,9 @@ Tiga tampilan, satu server:
 
 | Alamat | Untuk | Login |
 |---|---|---|
-| `/customer/?qr=<kode-meja>` | Pelanggan (dari scan QR meja) | tanpa login |
+| `/m/<kode-meja>` (atau `/customer/?qr=<kode-meja>`) | Pelanggan (dari scan QR meja) | tanpa login |
 | `/kantin/` | Kasir / staf kantin | akun kasir per kantin |
-| `/dev/` | Admin food court | akun admin |
+| `/admin/` (atau `/dev/`) | Super Admin / Admin food court | akun admin |
 
 ## Menjalankan
 
@@ -23,10 +23,11 @@ npm start                # atau: npm run dev
 
 Server otomatis **membuat tabel & data awal**, dan **meng-upgrade database lama**
 (menambah kolom pembayaran, meng-hash password plain-text, dll.). Tidak perlu menjalankan SQL manual.
-Setelah jalan, buka `http://localhost:3000/dev/`.
+Setelah jalan, buka `http://localhost:3000/admin/` (atau `/dev/`).
 
-Login awal (password semua: `password123` — **segera ganti** lewat Panel Admin → Akun):
-- **Admin**: `admin_dev` (superuser/dev), `mia_tif` (admin)
+Login awal (password semua: `password123` — **segera ganti** lewat Panel Admin → User & Akses):
+- **Super Admin**: `admin_dev` (bisa login pakai `admin` atau `admin_dev`)
+- **Admin**: `mia_tif`
 - **Kantin/Kasir**: `bunda_iin`, `nasi_campur`, `bu_ayu`, `bu_tutik`, `bu_nanik`, `bu_tatik`, `kasir_minuman`
 
 MySQL lokal (bukan Aiven): isi `DB_SSL=false` di `.env`.
@@ -36,7 +37,7 @@ MySQL lokal (bukan Aiven): isi `DB_SSL=false` di `.env`.
 - Pelanggan bisa memesan dari beberapa kantin sekaligus dan membayar **satu kali** dengan **satu QR** bernominal gabungan.
 - Begitu Mutasiku menandai pembayaran PAID, semua pesanan ikut **lunas otomatis** dan kasir tiap kantin mendengar nada "bayar masuk".
 - QRIS tidak bisa ditandai lunas manual. Cash dikonfirmasi kasir tiap kantin.
-- Uang QRIS masuk ke **satu akun GoPay Merchant** milik pengelola. Hasil per kantin per metode bayar ada di **Panel Admin, tab Rekap** (bisa diunduh CSV) sebagai dasar penyetoran ke kantin.
+- Uang QRIS masuk ke **satu akun GoPay Merchant** milik pengelola. Hasil per kantin per metode bayar ada di **Panel Admin, tab Rekap** (bisa diekspor CSV maupun Excel `.xls`, lengkap dengan nomor rekening / e-wallet kantin) sebagai dasar penyetoran ke kantin.
 - Pengaturan lengkap (variabel `.env`, webhook, mode simulasi `MUTASIKU_MOCK=true`) ada di **PANDUAN.md bagian E**.
 - **Penting:** isi `MUTASIKU_API_KEY`, `MUTASIKU_WALLET_ACCOUNT_ID`, dan daftarkan webhook (lihat PANDUAN bagian E).
 
@@ -57,7 +58,7 @@ Cara termudah: **deploy server saja di Render** — frontend ikut dilayani dari 
 
 1. Push ke GitHub → Render → New Web Service (`render.yaml` sudah siap).
 2. Isi env: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` (+ `DB_SSL=true`). `JWT_SECRET` dibuat otomatis.
-3. Buka `/dev/` dari URL Render, lalu cetak QR meja dari sana.
+3. Buka `/admin/` (atau `/dev/`) dari URL produksi, lalu cetak QR meja dari sana.
 
 Kalau frontend dipisah (mis. Vercel, Root Directory = `frontend`), ganti `PRODUCTION_API` di `frontend/config.js`
 dengan URL Render, dan isi `CORS_ORIGIN` di Render dengan domain Vercel.
@@ -83,9 +84,7 @@ frontend/   customer/, kantin/, dev/, shared/ (desain & helper bersama), vendor/
   (tidak bentrok saat order bersamaan), nama menu disimpan di riwayat (menu boleh dihapus), zona waktu WIB.
 - **Keamanan**: password bcrypt (termasuk akun lama), rate-limit login/checkout, harga & ketersediaan menu
   divalidasi di server, socket kasir butuh token, upload gambar diverifikasi isinya, XSS ditutup.
-- **Fitur**: satu QRIS untuk semua kantin (GoPay Merchant + Mutasiku), pencarian yang membandingkan harga antar kedai, cetak nota, rekap pembayaran per kantin, catatan pesanan, buka/tutup kantin
-  oleh kasir, hapus menu, laporan (per hari, QRIS vs cash, menu terlaris), notifikasi suara (pesanan baru, bayar masuk, pesanan siap),
-  kelola meja & cetak QR, reset password kasir.
+- **Fitur**: satu QRIS untuk semua kantin (GoPay Merchant + Mutasiku), pencarian yang membandingkan harga antar kedai, cetak nota, rekap & ekspor CSV/Excel (`.xls`) per kantin, rekening/e-wallet kantin, manajemen **User & Hak Akses** toggle per-role (Super Admin, Admin, Kasir Kantin, Pelanggan), catatan pesanan, buka/tutup kantin oleh kasir, hapus menu, laporan (per hari, QRIS vs cash, menu terlaris), notifikasi suara (pesanan baru, bayar masuk, pesanan siap), kelola meja & cetak QR.
 - **Tampilan**: desain baru yang hangat & konsisten (font Plus Jakarta Sans, ukuran wajar), responsif
   HP/tablet/desktop, tanpa gambar placeholder dari internet.
 
