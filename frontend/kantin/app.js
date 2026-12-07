@@ -549,24 +549,24 @@ function printNota(o) {
       <div class="r-calc"><span>${i.qty} x ${rupiah(i.harga_satuan)}</span><b>${rupiah(i.harga_satuan * i.qty)}</b></div>
     </div>`).join("");
   el.innerHTML = `
-    <div class="r-c">
+    <div class="r-c r-head">
       <b class="r-big">${esc(state.me?.nama_kantin || "Kantin")}</b>
       <span class="r-sub">Food Court UNUSIDA</span>
     </div>
-    <div class="r-line"></div>
-    <div class="r-c"><span class="r-lbl">NOMOR ANTRIAN</span><b class="r-q">${esc(o.nomor_antrian)}</b></div>
+    <div class="r-line solid"></div>
+    <div class="r-c r-qbox"><span class="r-lbl">NOMOR ANTRIAN</span><b class="r-q">#${esc(o.nomor_antrian)}</b></div>
     <div class="r-line"></div>
     <div class="r-row"><span>Tanggal</span><span>${esc(tgl)}, ${esc(wkt)}</span></div>
-    <div class="r-row"><span>Meja</span><b>${esc(o.nomor_meja)}</b></div>
+    <div class="r-row"><span>Meja</span><b>Meja ${esc(o.nomor_meja)}</b></div>
     <div class="r-row"><span>Tipe</span><b>${o.tipe_makan === "takeaway" ? "BUNGKUS" : "Makan di tempat"}</b></div>
     <div class="r-line"></div>
     ${rows}
     <div class="r-line"></div>
-    <div class="r-row"><span>${totalQty} item</span><span></span></div>
+    <div class="r-row"><span>Jumlah</span><b>${totalQty} item</b></div>
     <div class="r-tot"><span>TOTAL</span><b>${rupiah(o.subtotal)}</b></div>
     <div class="r-row"><span>Pembayaran</span><b>${isQris ? "QRIS" : "Tunai"}</b></div>
-    <div class="r-c"><span class="r-stat ${lunas ? "ok" : "no"}">${lunas ? "LUNAS" : "BELUM DIBAYAR"}</span></div>
-    ${o.catatan ? `<div class="r-line"></div><div class="r-note"><b>Catatan:</b> ${esc(o.catatan)}</div>` : ""}
+    <div class="r-c r-stat-wrap"><span class="r-stat ${lunas ? "ok" : "no"}">${lunas ? "LUNAS" : "BELUM DIBAYAR"}</span></div>
+    ${o.catatan ? `<div class="r-note"><b>Catatan:</b> ${esc(o.catatan)}</div>` : ""}
     <div class="r-line"></div>
     <div class="r-c r-footer">Terima kasih sudah memesan!<br>Tunjukkan nomor antrian saat mengambil.</div>
     <div class="r-cut"></div>`;
