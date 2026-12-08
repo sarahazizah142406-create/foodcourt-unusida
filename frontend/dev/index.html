@@ -7,6 +7,22 @@
   <meta name="theme-color" content="#1B5E3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0F141A" media="(prefers-color-scheme: dark)">
   <title>Panel Admin - Food Court UNUSIDA</title>
+  <script>
+    (function () {
+      try {
+        var devTok = localStorage.getItem("fc_dev_token");
+        var lockRaw = localStorage.getItem("fc_qr_lock");
+        if (!devTok && lockRaw) {
+          var lock = JSON.parse(lockRaw);
+          if (lock && Date.now() - Number(lock.t || 0) < 12 * 3600 * 1000) {
+            location.replace("/customer/#/");
+          } else {
+            localStorage.removeItem("fc_qr_lock");
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link

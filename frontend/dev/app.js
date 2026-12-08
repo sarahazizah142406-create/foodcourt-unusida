@@ -38,6 +38,7 @@ function renderLogin() {
     try {
       const r = await api("/api/dev/login", { method: "POST", body: { username: $("#u").value.trim(), password: $("#p").value } });
       state.token = r.token; state.username = r.username; state.role = r.role; state.izin = r.izin || [];
+      store.del("fc_qr_lock");
       store.set("fc_dev_token", r.token); store.set("fc_dev_user", r.username); store.set("fc_dev_role", r.role); store.set("fc_dev_izin", state.izin.join(","));
       render();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; b.disabled = false; b.textContent = "Masuk"; }
@@ -743,7 +744,17 @@ function printAll() {
 }
 
 async function render() {
-  if (!state.token) return renderLogin();
+  if (!state.token) {
+    const lock = store.get("fc_qr_lock", null);
+    if (lock) {
+      if (Date.now() - Number(lock.t || 0) < 12 * 3600 * 1000) {
+        location.replace("/customer/#/");
+        return;
+      }
+      store.del("fc_qr_lock");
+    }
+    return renderLogin();
+  }
   try {   // ambil hak akses terbaru dari server (dev bisa mengubahnya kapan saja)
     const m = await call("/api/dev/me");
     state.role = m.role; state.izin = m.izin;

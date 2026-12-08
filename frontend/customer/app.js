@@ -1054,6 +1054,9 @@ async function init() {
       const table = await api(`/api/customer/tables/${encodeURIComponent(qr)}`);
       state.table = table;
       store.set("fc_table_v2", { qr, table });
+      // Tandai sesi pelanggan habis scan QR (12 jam) agar edit URL ke /admin atau /dev otomatis kembali ke pelanggan.
+      // Jika perangkat sedang login sebagai admin (fc_dev_token ada), jangan dikunci.
+      if (!store.get("fc_dev_token")) store.set("fc_qr_lock", { t: Date.now() });
 
       // Bersihkan query string di address bar browser agar rapi & nomor meja / kode QR tidak kebaca
       if (window.history && window.history.replaceState) {
